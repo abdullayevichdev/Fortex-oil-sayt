@@ -489,23 +489,6 @@ select.field option { color: #0b1220; background: #fff; }
   0% { transform: translate3d(0, 0, 0); }
   45%, 100% { transform: translate3d(280%, 0, 0); }
 }
-.hero-particle {
-  position: absolute;
-  bottom: -10px;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(191, 219, 254, 0.95), rgba(96, 165, 250, 0.4) 60%, transparent 70%);
-  box-shadow: 0 0 10px rgba(147, 197, 253, 0.8);
-  opacity: 0;
-  animation-name: heroParticle;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-@keyframes heroParticle {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  10% { opacity: 0.9; }
-  80% { opacity: 0.5; }
-  100% { transform: translate3d(var(--drift, 20px), -105vh, 0); opacity: 0; }
-}
 
 /* ---------- Admin panel ---------- */
 @keyframes drawerIn {
@@ -548,7 +531,6 @@ select.field option { color: #0b1220; background: #fff; }
   .product-halo { filter: none; opacity: 0.6; }
   .text-shimmer { animation: none; }
   .animate-float { animation: none; }
-  .hero-particle:nth-child(n+9) { display: none; }
 
   .reveal {
     filter: none;

@@ -93,6 +93,17 @@ export const restoreProducts = async (list: Product[]) => {
   if (error) fail(error);
 };
 
+/** Kodda bor, lekin bazada yo'q mahsulotlarni qo'shish (mavjudlariga tegmaydi) */
+export const insertMissingProducts = async (list: Product[]) => {
+  if (!supabase) return local.saveProducts([...local.getProducts(), ...list]);
+  const rows = list.map((p, i) => ({ id: p.id, ...productToRow(p), sales: 0, position: 100 + i }));
+  const { error } = await supabase.from('products').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+  if (error && /products_category_check/.test(error.message)) {
+    throw new Error("Baza yangi kategoriyani hali qabul qilmaydi. Supabase SQL Editor'da supabase/06_filtrlar_va_kategoriya.sql faylini bir marta ishga tushiring.");
+  }
+  if (error) fail(error);
+};
+
 export const deleteProducts = async (ids: string[]) => {
   if (!supabase) return local.deleteProducts(ids);
   const { error } = await supabase.from('products').delete().in('id', ids);
