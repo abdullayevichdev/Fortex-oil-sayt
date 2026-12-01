@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Plus, Edit3, Copy, Trash2, Download, LayoutGrid, List, ChevronDown, AlertTriangle, Package, Minus } from 'lucide-react';
 import { Product, CATEGORIES } from '../../types';
-import { handleImageError } from '../../utils/image';
+import { handleImageError, imgSrc } from '../../utils/image';
 import { fmt, fmtUZS, downloadCSV, Segmented, EmptyState, ConfirmDialog, totalStock, LOW_STOCK } from './ui';
 
 type StockFilter = 'all' | 'low' | 'out';
@@ -29,6 +29,15 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
   const [stock, setStock] = useState<StockFilter>('all');
   const [sort, setSort] = useState<Sort>('name');
   const [view, setView] = useState<'table' | 'grid'>('table');
+  // Telefonda jadval sig'maydi — doim kartalar ko'rsatiladi
+  const [small, setSmall] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setSmall(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const effectiveView = small ? 'grid' : view;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<string[] | null>(null);
 
@@ -101,16 +110,16 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
           <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input className="field pl-11 pr-4 py-2.5 text-sm" placeholder="Nomi yoki ID bo'yicha qidirish…" value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <select className="field appearance-none pl-4 pr-9 py-2.5 text-sm font-semibold cursor-pointer" value={cat} onChange={e => setCat(e.target.value)}>
+        <div className="grid grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+          <div className="relative min-w-0">
+            <select className="field appearance-none pl-4 pr-9 py-2.5 text-sm font-semibold cursor-pointer truncate" value={cat} onChange={e => setCat(e.target.value)}>
               <option value="all">Barcha kategoriyalar</option>
               {Object.values(CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
-          <div className="relative">
-            <select className="field appearance-none pl-4 pr-9 py-2.5 text-sm font-semibold cursor-pointer" value={sort} onChange={e => setSort(e.target.value as Sort)}>
+          <div className="relative min-w-0">
+            <select className="field appearance-none pl-4 pr-9 py-2.5 text-sm font-semibold cursor-pointer truncate" value={sort} onChange={e => setSort(e.target.value as Sort)}>
               <option value="name">Nomi (A–Z)</option>
               <option value="price">Narx (qimmatdan)</option>
               <option value="sales">Ko'p sotilgan</option>
@@ -118,9 +127,9 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
-          <Segmented<'table' | 'grid'> size="sm" value={view} onChange={setView} options={[{ value: 'table', label: <List size={15} /> }, { value: 'grid', label: <LayoutGrid size={15} /> }]} />
-          <button onClick={exportCSV} className="btn-glass px-4 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white flex items-center gap-1.5"><Download size={15} />CSV</button>
-          <button onClick={onNew} className="btn-glow px-5 py-2.5 rounded-full text-sm font-bold flex items-center gap-1.5"><Plus size={16} />Yangi mahsulot</button>
+          <div className="hidden md:block"><Segmented<'table' | 'grid'> size="sm" value={view} onChange={setView} options={[{ value: 'table', label: <List size={15} /> }, { value: 'grid', label: <LayoutGrid size={15} /> }]} /></div>
+          <button onClick={exportCSV} className="btn-glass px-4 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white flex items-center justify-center gap-1.5"><Download size={15} />CSV</button>
+          <button onClick={onNew} className="btn-glow px-5 py-2.5 rounded-full text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap"><Plus size={16} />Yangi mahsulot</button>
         </div>
       </div>
 
@@ -142,7 +151,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
 
       {list.length === 0 ? (
         <div className="glass rounded-[28px]"><EmptyState icon={<Package size={26} />} title="Mahsulot topilmadi" desc="Qidiruv yoki filtrlarni o'zgartirib ko'ring." /></div>
-      ) : view === 'table' ? (
+      ) : effectiveView === 'table' ? (
         <div className="glass rounded-[28px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[860px]">
@@ -162,7 +171,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
                     <td className="pl-5 pr-2 py-3"><input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} className="accent-blue-600 w-4 h-4 cursor-pointer" aria-label={`${p.name} tanlash`} /></td>
                     <td className="px-3 py-3">
                       <button onClick={() => onEdit(p)} className="flex items-center gap-3 text-left group">
-                        <span className="w-12 h-12 rounded-xl bg-white border border-slate-900/5 p-1 shrink-0 flex items-center justify-center"><img src={p.image_url} alt="" onError={handleImageError} loading="lazy" className="max-w-full max-h-full object-contain" /></span>
+                        <span className="w-12 h-12 rounded-xl bg-white border border-slate-900/5 p-1 shrink-0 flex items-center justify-center"><img src={imgSrc(p.image_url)} alt="" onError={handleImageError} loading="lazy" className="max-w-full max-h-full object-contain" /></span>
                         <span className="min-w-0">
                           <span className="block font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate max-w-[260px]">{p.name}</span>
                           <span className="block text-xs text-slate-500 dark:text-slate-400">{p.category}{p.tags.length ? ` · ${p.tags.join(', ')}` : ''}</span>
@@ -190,7 +199,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
           {list.map(p => (
             <div key={p.id} className={`glass spotlight rounded-[24px] p-4 flex flex-col gap-3 transition-all duration-300 hover:-translate-y-1 ${selected.has(p.id) ? 'ring-2 ring-blue-500/60' : ''}`}>
               <div className="flex items-start gap-3">
-                <span className="w-16 h-16 rounded-2xl bg-white border border-slate-900/5 p-1.5 shrink-0 flex items-center justify-center"><img src={p.image_url} alt="" onError={handleImageError} loading="lazy" className="max-w-full max-h-full object-contain" /></span>
+                <span className="w-16 h-16 rounded-2xl bg-white border border-slate-900/5 p-1.5 shrink-0 flex items-center justify-center"><img src={imgSrc(p.image_url)} alt="" onError={handleImageError} loading="lazy" className="max-w-full max-h-full object-contain" /></span>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-slate-900 dark:text-white leading-tight line-clamp-2">{p.name}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{p.category}</p>

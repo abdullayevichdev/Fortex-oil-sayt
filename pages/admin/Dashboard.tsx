@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LabelList } from 'recharts';
 import { Wallet, ShoppingBag, Receipt, PackageX, Table2, LineChart as LineIcon, AlertTriangle, ArrowRight, Package } from 'lucide-react';
 import { Order, Product, CATEGORIES } from '../../types';
-import { handleImageError } from '../../utils/image';
+import { handleImageError, imgSrc } from '../../utils/image';
 import {
   fmt, fmtUZS, fmtCompact, fmtMoneyShort, fmtDayShort, dayKey, timeAgo, useChartTheme, KpiTile, ChartTooltip, SectionCard, Segmented,
   STATUS_META, STATUS_ORDER, StatusChip, EmptyState, totalStock, LOW_STOCK,
@@ -99,7 +99,7 @@ const Dashboard: React.FC<Props> = ({ orders, products, onGoOrders, onEditProduc
       </div>
 
       {/* KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <KpiTile label="Tushum" value={fmtMoneyShort(stats.rev)} unit="UZS" title={fmtUZS(stats.rev)} icon={<Wallet size={20} />} delta={stats.revDelta} spark={stats.series.map(s => s.revenue)} sparkColor={c.series} hint="bekor qilinganlarsiz" />
         <KpiTile label="Buyurtmalar" value={fmt(stats.count)} icon={<ShoppingBag size={20} />} delta={stats.countDelta} spark={stats.series.map(s => s.orders)} sparkColor={c.series} tone="from-cyan-500 to-blue-600" hint="ta" />
         <KpiTile label="O'rtacha chek" value={fmtMoneyShort(stats.aov)} unit="UZS" title={fmtUZS(stats.aov)} icon={<Receipt size={20} />} delta={stats.aovDelta} tone="from-violet-500 to-indigo-600" hint="bitta buyurtma" />
@@ -244,7 +244,7 @@ const Dashboard: React.FC<Props> = ({ orders, products, onGoOrders, onEditProduc
               {lowStock.map(({ p, total }) => (
                 <li key={p.id}>
                   <button onClick={() => onEditProduct(p)} className="w-full flex items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-white/50 dark:hover:bg-white/5 transition">
-                    <img src={p.image_url} alt="" onError={handleImageError} className="w-10 h-10 rounded-xl object-contain bg-white p-1 shrink-0" />
+                    <img src={imgSrc(p.image_url)} alt="" onError={handleImageError} className="w-10 h-10 rounded-xl object-contain bg-white p-1 shrink-0" />
                     <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{p.name}</span>
                     <span className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-1 border ${total === 0 ? 'text-red-700 dark:text-red-300 bg-red-500/15 border-red-500/40' : 'text-orange-700 dark:text-orange-300 bg-orange-400/15 border-orange-400/40'}`}>
                       <AlertTriangle size={12} /> {total === 0 ? 'Tugagan' : `${total} dona`}

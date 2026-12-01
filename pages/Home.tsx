@@ -20,27 +20,38 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
   const navigate = useNavigate();
   const parallaxRef = useRef<HTMLDivElement>(null);
 
-  // Hero rasmi uchun parallax: sichqoncha va scroll bo'yicha yengil harakat
+  // Hero rasmi uchun parallax: sichqoncha (faqat kompyuterda) va scroll bo'yicha.
+  // Doimiy sikl yo'q — faqat harakat bo'lganda hisoblanadi va nishonga yetgach to'xtaydi.
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     let mx = 0, my = 0, cx = 0, cy = 0, raf = 0;
-    const onMove = (e: PointerEvent) => {
-      mx = (e.clientX / window.innerWidth - 0.5) * 2;
-      my = (e.clientY / window.innerHeight - 0.5) * 2;
-    };
-    const loop = () => {
-      cx += (mx - cx) * 0.06;
-      cy += (my - cy) * 0.06;
+    const apply = () => {
+      cx += (mx - cx) * 0.08;
+      cy += (my - cy) * 0.08;
       const sy = Math.min(window.scrollY, window.innerHeight);
       if (parallaxRef.current) {
         parallaxRef.current.style.transform =
-          `translate3d(${(-cx * 18).toFixed(2)}px, ${(-cy * 12 + sy * 0.25).toFixed(2)}px, 0) scale(1.08)`;
+          `translate3d(${(-cx * 18).toFixed(1)}px, ${(-cy * 12 + sy * 0.25).toFixed(1)}px, 0) scale(1.08)`;
       }
-      raf = requestAnimationFrame(loop);
+      raf = Math.abs(mx - cx) + Math.abs(my - cy) > 0.002 ? requestAnimationFrame(apply) : 0;
     };
-    raf = requestAnimationFrame(loop);
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMove); };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    const onMove = (e: PointerEvent) => {
+      mx = (e.clientX / window.innerWidth - 0.5) * 2;
+      my = (e.clientY / window.innerHeight - 0.5) * 2;
+      kick();
+    };
+    // Hero ko'rinmay qolganda scroll hisoblanmaydi
+    const onScroll = () => { if (window.scrollY <= window.innerHeight) kick(); };
+    kick();
+    if (finePointer) window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   // Suzib yuruvchi yorug'lik zarrachalari (bir marta hisoblanadi)
@@ -73,7 +84,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
   return (
     <div className="transition-colors duration-300">
       {/* Hero Section */}
-      <div className="relative h-screen min-h-[600px] flex items-center overflow-hidden bg-fortex-dark text-white">
+      <div className="relative h-screen h-svh min-h-[600px] flex items-center overflow-hidden bg-fortex-dark text-white">
         {/* Background photo — moy almashtirish (Unsplash litsenziyasi, WebP + JPG zaxira), parallax qatlam ichida */}
         <div ref={parallaxRef} className="absolute -inset-[4%] z-0 will-change-transform">
           <div className="hero-kenburns absolute inset-0">
@@ -190,7 +201,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
               <p className="text-slate-500 dark:text-slate-400 max-w-2xl mx-auto mt-5 text-lg">{t('featured_desc')}</p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
               {featuredProducts.map((product, index) => (
                 <div key={product.id} className="reveal" style={{ ['--d' as any]: `${(index % 3) * 0.08}s` }}>
                   <ProductCard

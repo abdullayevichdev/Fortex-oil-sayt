@@ -193,18 +193,18 @@ export const KpiTile: React.FC<{
 }> = ({ label, value, unit, title, icon, delta, spark, sparkColor = '#257de0', hint, tone = 'from-blue-500 to-indigo-600' }) => {
   const up = (delta ?? 0) > 0.5, down = (delta ?? 0) < -0.5;
   return (
-    <div className="glass spotlight rounded-[24px] p-5 flex flex-col gap-3 transition-all duration-500 hover:-translate-y-1">
+    <div className="glass spotlight rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-5 flex flex-col gap-2 sm:gap-3 transition-all duration-500 sm:hover:-translate-y-1 min-w-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="text-2xl xl:text-[28px] font-black tracking-tight text-slate-900 dark:text-white mt-1.5 truncate" title={title}>{value}{unit && <span className="text-sm font-bold text-slate-400 ml-1">{unit}</span>}</p>
+          <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.12em] sm:tracking-[0.14em] text-slate-500 dark:text-slate-400 truncate">{label}</p>
+          <p className="text-lg sm:text-2xl xl:text-[28px] font-black tracking-tight text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate" title={title}>{value}{unit && <span className="text-sm font-bold text-slate-400 ml-1">{unit}</span>}</p>
         </div>
-        <div className={`w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br ${tone} text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(37,99,235,0.5)]`}>
+        <div className={`w-8 h-8 sm:w-11 sm:h-11 [&>svg]:w-4 [&>svg]:h-4 sm:[&>svg]:w-5 sm:[&>svg]:h-5 shrink-0 rounded-xl sm:rounded-2xl bg-gradient-to-br ${tone} text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(37,99,235,0.5)]`}>
           {icon}
         </div>
       </div>
       {spark && <Sparkline data={spark} color={sparkColor} />}
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs">
         {delta !== undefined && delta !== null && (
           <span className={`inline-flex items-center gap-0.5 font-bold rounded-full px-2 py-0.5 ${up ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/15' : down ? 'text-red-700 dark:text-red-300 bg-red-500/15' : 'text-slate-600 dark:text-slate-300 bg-slate-500/15'}`}>
             {up ? <ArrowUpRight size={13} /> : down ? <ArrowDownRight size={13} /> : <Minus size={13} />}

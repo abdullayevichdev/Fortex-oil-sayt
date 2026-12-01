@@ -6,7 +6,7 @@ import { sendOrderToTelegram } from '../services/telegram';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Link } from 'react-router-dom';
 import jsPDF from 'jspdf';
-import { handleImageError } from '../utils/image';
+import { handleImageError, imgSrc } from '../utils/image';
 
 interface CartProps {
   cart: CartItem[];
@@ -41,8 +41,12 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
       date: new Date().toISOString()
     };
 
-    // 1. Save to Local Storage (Admin Panel)
-    saveOrder(newOrder);
+    // 1. Admin panel uchun saqlash. Xotira xatosi buyurtmani Telegramga yuborishni to'xtatmasin.
+    try {
+      saveOrder(newOrder);
+    } catch (err) {
+      console.error('Buyurtmani brauzerga saqlab bo\'lmadi:', err);
+    }
 
     // 2. Generate PDF Receipt
     generatePDF(newOrder);
@@ -178,7 +182,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
               <div key={`${item.product.id}-${item.selectedLiter}`} className="glass spotlight group rounded-[26px] p-4 md:p-5 flex flex-col md:flex-row items-center transition-all duration-500 hover:-translate-y-0.5 animate-fade-in-up opacity-0" style={{ animationDelay: `${idx * 0.06}s` }}>
                 <div className="relative w-24 h-24 bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 rounded-2xl p-2 flex-shrink-0 mb-4 md:mb-0 overflow-hidden flex items-center justify-center">
                   <span className="product-halo"></span>
-                  <img src={item.product.image_url} alt={item.product.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
+                  <img src={imgSrc(item.product.image_url)} alt={item.product.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
                 </div>
 
                 <div className="flex-grow text-center md:text-left md:ml-6 min-w-0">
@@ -287,7 +291,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
                     <div className="relative">
                       <div className="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 to-amber-500 mb-4 shadow-inner"></div>
                       <p className="font-medium text-white/50 text-[11px] uppercase tracking-[0.14em] mb-1">{t('cart_card_number')}</p>
-                      <p className="font-mono text-xl tracking-widest font-bold">{COMPANY_INFO.card}</p>
+                      <p className="font-mono text-lg sm:text-xl tracking-wider sm:tracking-widest font-bold whitespace-nowrap">{COMPANY_INFO.card}</p>
                       <p className="text-xs mt-3 text-white/50">{t('cart_card_desc')}</p>
                     </div>
                   </div>

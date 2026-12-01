@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: 'class',
+  // Telefonlarda bosilgandan keyin hover holati "yopishib" qolmasin
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './index.html',
     './*.{ts,tsx}',

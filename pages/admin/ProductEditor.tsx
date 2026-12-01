@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Trash2, Image as ImageIcon, Save, Eye, ChevronDown, Tag } from 'lucide-react';
+import { X, Plus, Trash2, Image as ImageIcon, Save, Eye, ChevronDown, Tag, Upload, Link2, AlertTriangle } from 'lucide-react';
 import { Product, CATEGORIES } from '../../types';
 import ProductCard from '../../components/ProductCard';
-import { handleImageError } from '../../utils/image';
+import { handleImageError, imgSrc, compressImageFile, normalizeLiter } from '../../utils/image';
 import { ConfirmDialog } from './ui';
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   isNew: boolean;
   onClose: () => void;
   onSave: (p: Product) => void;
+  existing: Product[];           // nom takrorlanishini tekshirish uchun
 }
 
 interface Variant { liter: string; price: string; stock: string }
@@ -27,9 +28,31 @@ export const blankProduct = (): Product => ({
 const toVariants = (p: Product): Variant[] =>
   p.liters.map((l, i) => ({ liter: l, price: String(p.price_uzs[i] ?? ''), stock: p.stock?.[i] !== undefined ? String(p.stock[i]) : '' }));
 
+const nf = new Intl.NumberFormat('ru-RU');
+
+/** Narx maydoni: yozayotganda faqat raqam, chiqqanda "140 000" ko'rinishida */
+const PriceInput: React.FC<{ value: string; onChange: (v: string) => void; className: string }> = ({ value, onChange, className }) => {
+  const [focus, setFocus] = useState(false);
+  return (
+    <input
+      className={className}
+      placeholder="98 000"
+      inputMode="numeric"
+      aria-label="Narx"
+      value={focus || !value ? value : nf.format(Number(value))}
+      onFocus={() => setFocus(true)}
+      onBlur={() => setFocus(false)}
+      onChange={e => onChange(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
+    />
+  );
+};
+
 const label = 'block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 mb-2';
 
-const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave }) => {
+const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, existing }) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgError, setImgError] = useState('');
   const [form, setForm] = useState<Product | null>(product);
   const [variants, setVariants] = useState<Variant[]>(product ? toVariants(product) : []);
   const [touched, setTouched] = useState(false);
@@ -55,17 +78,35 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave }) => 
       if (!v.liter.trim()) e[`l${i}`] = 'Hajm';
       if (!(Number(v.price) > 0)) e[`p${i}`] = 'Narx';
     });
-    const dup = variants.map(v => v.liter.trim().toLowerCase()).filter((v, i, a) => v && a.indexOf(v) !== i);
+    const dup = variants.map(v => normalizeLiter(v.liter).toLowerCase()).filter((v, i, a) => v && a.indexOf(v) !== i);
     if (dup.length) e.variants = `Takroriy hajm: ${dup[0]}`;
     return e;
   }, [form, variants]);
   const valid = Object.keys(errors).length === 0;
+  const dupName = !!form && !!form.name.trim() && existing.some(p => p.id !== form.id && p.name.trim().toLowerCase() === form.name.trim().toLowerCase());
+
+  const onPickImage = async (file?: File) => {
+    if (!file) return;
+    setImgError('');
+    setImgBusy(true);
+    try {
+      const data = await compressImageFile(file);
+      setForm(f => (f ? { ...f, image_url: data } : f));
+    } catch (e: any) {
+      setImgError(e?.message || "Rasmni yuklab bo'lmadi");
+    } finally {
+      setImgBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+  const isDataImg = !!form?.image_url?.startsWith('data:');
+  const imgKb = isDataImg ? Math.round((form!.image_url.length * 3) / 4 / 1024) : 0;
 
   // Jonli preview uchun yig'ilgan mahsulot
   const built: Product | null = useMemo(() => form && ({
     ...form,
     name: form.name.trim(),
-    liters: variants.map(v => v.liter.trim()),
+    liters: variants.map(v => normalizeLiter(v.liter)),
     price_uzs: variants.map(v => Number(v.price) || 0),
     // Hamma qoldiq maydonlari bo'sh bo'lsa — ombor kuzatilmaydi (cheksiz)
     stock: variants.every(v => v.stock === '') ? undefined : variants.map(v => (v.stock === '' ? 0 : Math.max(0, Math.floor(Number(v.stock) || 0)))),
@@ -125,6 +166,7 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave }) => 
                   <label className={label}>Mahsulot nomi *</label>
                   <input autoFocus className={`field px-4 py-3 font-semibold ${fieldErr('name')}`} placeholder="Masalan: SHELL Helix HX7 10W-40" value={form.name} onChange={e => set({ name: e.target.value })} />
                   {err('name') && <p className="text-xs text-red-500 mt-1.5">{errors.name}</p>}
+                  {dupName && <p className="text-xs text-amber-600 dark:text-amber-400 mt-1.5 flex items-center gap-1"><AlertTriangle size={12} /> Bunday nomli mahsulot allaqachon bor</p>}
                 </div>
                 <div>
                   <label className={label}>Kategoriya</label>
@@ -151,14 +193,39 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave }) => 
                 </div>
               </div>
 
-              {/* Rasm */}
+              {/* Rasm: qurilmadan yuklash yoki havola */}
               <div>
-                <label className={label}><ImageIcon size={11} className="inline mr-1 -mt-0.5" />Rasm havolasi (URL)</label>
-                <div className="flex gap-3 items-center">
-                  <div className="w-14 h-14 rounded-2xl bg-white border border-slate-900/10 p-1 shrink-0 flex items-center justify-center overflow-hidden">
-                    {form.image_url ? <img src={form.image_url} alt="" onError={handleImageError} className="max-w-full max-h-full object-contain" /> : <ImageIcon size={20} className="text-slate-300" />}
+                <label className={label}><ImageIcon size={11} className="inline mr-1 -mt-0.5" />Mahsulot rasmi</label>
+                <div
+                  className="flex flex-col sm:flex-row gap-3 sm:items-center rounded-3xl border border-dashed border-slate-900/15 dark:border-white/15 p-3 transition hover:border-blue-400/60"
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => { e.preventDefault(); onPickImage(e.dataTransfer.files?.[0]); }}
+                >
+                  <div className="w-20 h-20 rounded-2xl bg-white border border-slate-900/10 p-1.5 shrink-0 flex items-center justify-center overflow-hidden self-center">
+                    {imgBusy ? <span className="w-6 h-6 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
+                      : form.image_url ? <img key={form.image_url.slice(0, 80)} src={imgSrc(form.image_url)} alt="" onError={handleImageError} className="max-w-full max-h-full object-contain" />
+                      : <ImageIcon size={24} className="text-slate-300" />}
                   </div>
-                  <input className="field px-4 py-3 text-sm" placeholder="https://… yoki /images/mahsulot.png" value={form.image_url} onChange={e => set({ image_url: e.target.value.trim() })} />
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => fileRef.current?.click()} className="btn-glow px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5"><Upload size={15} />Qurilmadan yuklash</button>
+                      {form.image_url && <button type="button" onClick={() => set({ image_url: '' })} className="px-3 py-2 rounded-xl text-sm font-bold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition">Olib tashlash</button>}
+                      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => onPickImage(e.target.files?.[0])} />
+                    </div>
+                    <div className="relative">
+                      <Link2 size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      <input
+                        className="field pl-9 pr-3 py-2.5 text-sm"
+                        placeholder="yoki rasm havolasini qo'ying: https://…"
+                        value={isDataImg ? '' : form.image_url}
+                        onChange={e => set({ image_url: e.target.value.trim() })}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {isDataImg ? `Qurilmadan yuklangan rasm · ~${imgKb} KB (600px gacha siqildi)` : 'Rasmni bu yerga sudrab tashlashingiz ham mumkin. JPG, PNG yoki WebP.'}
+                    </p>
+                    {imgError && <p className="text-xs text-red-500">{imgError}</p>}
+                  </div>
                 </div>
               </div>
 
@@ -174,8 +241,8 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave }) => 
                 <div className="space-y-2">
                   {variants.map((v, i) => (
                     <div key={i} className="grid grid-cols-[1fr_1.4fr_1fr_40px] gap-2 items-center animate-fade-in">
-                      <input className={`field px-3 py-2.5 text-sm font-semibold ${fieldErr(`l${i}`)}`} placeholder="1L" value={v.liter} onChange={e => setVar(i, { liter: e.target.value })} aria-label="Hajm" />
-                      <input className={`field px-3 py-2.5 text-sm tabular-nums ${fieldErr(`p${i}`)}`} placeholder="98000" inputMode="numeric" value={v.price} onChange={e => setVar(i, { price: e.target.value.replace(/[^\d]/g, '') })} aria-label="Narx" />
+                      <input className={`field px-3 py-2.5 text-sm font-semibold ${fieldErr(`l${i}`)}`} placeholder="1L" value={v.liter} onChange={e => setVar(i, { liter: e.target.value })} onBlur={() => v.liter && setVar(i, { liter: normalizeLiter(v.liter) })} aria-label="Hajm" />
+                      <PriceInput className={`field px-3 py-2.5 text-sm tabular-nums ${fieldErr(`p${i}`)}`} value={v.price} onChange={price => setVar(i, { price })} />
                       <input className="field px-3 py-2.5 text-sm tabular-nums" placeholder="∞" inputMode="numeric" value={v.stock} onChange={e => setVar(i, { stock: e.target.value.replace(/[^\d]/g, '') })} aria-label="Qoldiq" />
                       <button type="button" disabled={variants.length === 1} onClick={() => setVariants(vs => vs.filter((_, j) => j !== i))} className="h-10 w-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition disabled:opacity-30 disabled:pointer-events-none" aria-label="O'chirish"><Trash2 size={16} /></button>
                     </div>

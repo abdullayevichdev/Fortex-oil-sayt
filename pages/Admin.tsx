@@ -4,7 +4,7 @@ import { jsPDF } from 'jspdf';
 import { LayoutDashboard, Package, ShoppingBag, LogOut, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink } from 'lucide-react';
 import { Product, Order } from '../types';
 import {
-  getProducts, saveProduct, saveProducts, deleteProducts, getOrders, updateOrderStatus, resetStatistics, subscribeStore,
+  getProducts, saveProduct, saveProducts, deleteProducts, getOrders, updateOrderStatus, resetStatistics, subscribeStore, StorageFullError,
 } from '../services/storage';
 import { useTheme } from '../contexts/ThemeContext';
 import Dashboard from './admin/Dashboard';
@@ -113,6 +113,17 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     return () => { document.title = prev; };
   }, [pending]);
 
+  /** Saqlashdagi xatolarni (masalan, xotira to'lishi) foydalanuvchiga ko'rsatadi */
+  const safe = (fn: () => void): boolean => {
+    try {
+      fn();
+      return true;
+    } catch (e) {
+      push({ kind: 'error', title: "Saqlab bo'lmadi", desc: e instanceof StorageFullError ? e.message : String((e as Error)?.message || e) });
+      return false;
+    }
+  };
+
   /* ---------- Mahsulot amallari ---------- */
   const openNew = () => setEditing({ product: blankProduct(), isNew: true });
   const openEdit = useCallback((p: Product) => setEditing({ product: JSON.parse(JSON.stringify(p)), isNew: false }), []);
@@ -124,31 +135,31 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const handleSave = (p: Product) => {
     const isNew = !p.id;
     const toSave = { ...p, id: p.id || `prod_${Date.now()}` };
-    saveProduct(toSave);
+    if (!safe(() => saveProduct(toSave))) return;
     setEditing(null);
     push({ kind: 'success', title: isNew ? "Mahsulot qo'shildi" : 'O\'zgarishlar saqlandi', desc: toSave.name });
   };
 
   const handleDelete = (ids: string[]) => {
     const before = getProducts();
-    deleteProducts(ids);
+    if (!safe(() => deleteProducts(ids))) return;
     const names = before.filter(p => ids.includes(p.id)).map(p => p.name);
     push({
       kind: 'warning',
       title: ids.length > 1 ? `${ids.length} ta mahsulot o'chirildi` : "Mahsulot o'chirildi",
       desc: names.slice(0, 2).join(', ') + (names.length > 2 ? '…' : ''),
-      action: { label: 'Bekor qilish', onClick: () => { saveProducts(before); push({ kind: 'info', title: 'Qayta tiklandi' }); } },
+      action: { label: 'Bekor qilish', onClick: () => { if (safe(() => saveProducts(before))) push({ kind: 'info', title: 'Qayta tiklandi' }); } },
     });
   };
 
   const handleQuickStock = (p: Product, index: number, delta: number) => {
     const stock = p.liters.map((_, i) => p.stock?.[i] ?? 0);
     stock[index] = Math.max(0, stock[index] + delta);
-    saveProduct({ ...p, stock });
+    safe(() => saveProduct({ ...p, stock }));
   };
 
   const handleStatus = (id: string, status: Order['status']) => {
-    updateOrderStatus(id, status);
+    if (!safe(() => updateOrderStatus(id, status))) return;
     setFreshIds(s => { const n = new Set(s); n.delete(id); return n; });
   };
 
@@ -281,12 +292,12 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           {tab === 'products' && (
             <ProductsManager products={products} onNew={openNew} onEdit={openEdit} onDuplicate={duplicate} onDelete={handleDelete} onQuickStock={handleQuickStock} />
           )}
-          {tab === 'orders' && <OrdersManager orders={orders} freshIds={freshIds} onStatus={handleStatus} />}
+          {tab === 'orders' && <OrdersManager orders={orders} freshIds={freshIds} onStatus={handleStatus} products={products} />}
         </main>
       </div>
 
       {/* Mobil pastki menyu */}
-      <nav className="md:hidden fixed bottom-3 inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-3 p-1.5" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+      <nav className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-3 p-1.5" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
         {nav.map(n => {
           const Icon = n.icon; const on = tab === n.id;
           return (
@@ -299,7 +310,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         })}
       </nav>
 
-      <ProductEditor product={editing?.product ?? null} isNew={!!editing?.isNew} onClose={() => setEditing(null)} onSave={handleSave} />
+      <ProductEditor product={editing?.product ?? null} isNew={!!editing?.isNew} onClose={() => setEditing(null)} onSave={handleSave} existing={products} />
 
       <ConfirmDialog
         open={confirmReset}
