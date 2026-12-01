@@ -7,6 +7,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useSearchParams } from 'react-router-dom';
 import { fetchReviews, createReview, subscribe } from '../services/api';
 import { stockOf, firstAvailableLiter, LOW_STOCK_LIMIT } from '../utils/stock';
+import { fitsOf } from '../utils/fits';
 import { handleImageError, imgSrc } from '../utils/image';
 
 interface ProductsProps {
@@ -21,6 +22,9 @@ const getBrand = (name: string): string => {
   const n = name.toLowerCase();
 
   // Custom mappings
+  if (n.includes('eco filter')) return 'Eco Filter';
+  if (n.includes('filtr.uz')) return 'Filtr.uz';
+  if (n.includes('epsent')) return 'Epsent';
   if (n.includes('fortex')) return 'Fortex';
   if (n.includes('shell')) return 'SHELL';
   if (n.includes('castrol')) return 'CASTROL';
@@ -157,7 +161,9 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
       const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
 
       // Search
-      const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase());
+      // Nomi yoki mos avtomobil bo'yicha (masalan: "matiz" -> Matiz filtri)
+      const q = searchQuery.toLowerCase();
+      const matchesSearch = product.name.toLowerCase().includes(q) || fitsOf(product).some(f => f.toLowerCase().includes(q));
 
       // Brand
       const productBrand = getBrand(product.name);
@@ -503,6 +509,14 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
               </div>
 
               <div className="mb-8">
+                {fitsOf(selectedProduct).length > 0 && (
+                  <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">{t('fits_label')}:</span>
+                    {fitsOf(selectedProduct).map(f => (
+                      <span key={f} className="rounded-full px-2.5 py-1 text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25">{f}</span>
+                    ))}
+                  </div>
+                )}
                 <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-sm">{selectedProduct.description}</p>
               </div>
 

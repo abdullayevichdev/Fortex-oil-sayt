@@ -92,6 +92,9 @@ export const translations = {
         // Services
         serv_title: "Avtomobil Xizmatlari",
         track_title: "Buyurtmani kuzatish",
+        os_filter_title: "Mos moy filtri",
+        os_filter_desc: "{car} uchun omborimizdagi filtr",
+        fits_label: "Mos keladi",
         track_desc: "Buyurtma raqami va buyurtma berilgan telefon raqamini kiriting — holati shu yerda real vaqtda ko'rinadi.",
         track_order_id: "Buyurtma raqami",
         track_phone: "Telefon raqam",
@@ -295,6 +298,9 @@ export const translations = {
         // Services
         serv_title: "Автосервис",
         track_title: "Отследить заказ",
+        os_filter_title: "Подходящий масляный фильтр",
+        os_filter_desc: "Фильтр в наличии для {car}",
+        fits_label: "Подходит",
         track_desc: "Введите номер заказа и телефон, указанный при заказе — статус обновляется в реальном времени.",
         track_order_id: "Номер заказа",
         track_phone: "Номер телефона",

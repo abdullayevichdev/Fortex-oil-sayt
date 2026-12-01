@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Product } from '../types';
-import { Search, ChevronRight, Droplet, Car, CheckCircle } from 'lucide-react';
+import { Search, ChevronRight, Droplet, Car, CheckCircle, Filter as FilterIcon } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { handleImageError, imgSrc } from '../utils/image';
 import { isSoldOut } from '../utils/stock';
+import { fitsCar } from '../utils/fits';
 
 interface OilSelectorProps {
     products: Product[];
@@ -26,6 +27,9 @@ const CAR_DATA: Record<string, { models: string[] }> = {
     },
     "Toyota": {
         models: ["Corolla", "Camry", "RAV4", "Land Cruiser Prado", "Land Cruiser 200", "Land Cruiser 300", "Highlander", "Hilux", "Yaris"]
+    },
+    "Isuzu": {
+        models: ["NPR", "NQR", "NMR", "D-Max"]
     },
     "Lada (VAZ)": {
         models: ["Vesta", "XRay", "Granta", "Largus", "Niva Legend (4x4)", "Niva Travel", "Priora", "Kalina", "2107", "2106"]
@@ -130,6 +134,12 @@ const RECOMMENDATIONS: Record<string, string> = {
     "2107": "10W-40",
     "2106": "15W-40",
 
+    // Isuzu (dizel)
+    "NPR": "15W-40",
+    "NQR": "15W-40",
+    "NMR": "15W-40",
+    "D-Max": "15W-40",
+
     // BYD
     "Song Plus DM-i": "0W-20",
     "Chazor (Destroyer 05)": "0W-20",
@@ -173,6 +183,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
     const { t } = useLanguage();
 
     const [searched, setSearched] = useState(false);
+    const [filterResults, setFilterResults] = useState<Product[]>([]);
 
     // Haqiqiy qidiruv — sun'iy kutish yo'q. Mahsulotlar bazadagi joriy ro'yxatdan olinadi.
     const handleSearch = () => {
@@ -180,7 +191,9 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
         setLoading(true);
         const viscosity = RECOMMENDATIONS[model];
         const has = (p: Product, v: string) => p.name.toUpperCase().includes(v.toUpperCase());
-        let matches = viscosity ? products.filter(p => has(p, viscosity)) : [];
+        let matches = viscosity ? products.filter(p => p.category !== 'Oil Filter' && has(p, viscosity)) : [];
+        // Shu avtomobilga mos moy filtri (mahsulotdagi "mos avtomobillar" ro'yxati bo'yicha)
+        setFilterResults(products.filter(p => p.category === 'Oil Filter' && !isSoldOut(p) && fitsCar(p, brand, model)));
         // 0W-20 topilmasa — eng yaqin muqobil 5W-30
         if (matches.length === 0 && viscosity === '0W-20') matches = products.filter(p => has(p, '5W-30'));
         // Avval omborda borlari, keyin ko'p sotilganlari
@@ -191,6 +204,30 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
         setSearched(true);
         setLoading(false);
     };
+
+    const renderCard = (result: Product, i: number) => (
+        <div key={result.id} className="glass spotlight group rounded-3xl p-4 sm:p-5 flex items-center gap-4 transition-all duration-500 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: `${i * 0.08}s` }}>
+                                        <div className="relative w-20 h-20 bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 rounded-2xl p-2 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                                            <span className="product-halo"></span>
+                                            <img src={imgSrc(result.image_url)} alt={result.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
+                                        </div>
+                                        <div className="flex-grow min-w-0">
+                                            <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em] mb-1">{result.category}</div>
+                                            <h4 className="font-black text-slate-900 dark:text-white text-base sm:text-lg leading-tight mb-2 tracking-tight">{result.name}</h4>
+                                            <div className="flex items-baseline gap-2">
+                                                <span className="font-bold text-slate-700 dark:text-slate-200">{(result.price_uzs[0] ?? 0).toLocaleString()}</span>
+                                                <span className="text-xs text-slate-500 dark:text-slate-400">{t('os_price_from')}</span>
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={() => onAddToCart(result)}
+                                            className="btn-glow p-3 rounded-2xl flex-shrink-0"
+                                            aria-label={t('add_to_cart')}
+                                        >
+                                            <Droplet size={18} />
+                                        </button>
+                                    </div>
+    );
 
     const selectCls = "field appearance-none cursor-pointer text-lg font-bold px-5 py-4 pr-12 rounded-2xl";
     const step = (on: boolean) => `w-3 h-3 rounded-full transition-all duration-500 ${on ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)]' : 'bg-slate-300 dark:bg-slate-600'}`;
@@ -232,7 +269,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                             <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-[0.14em] mb-2 ml-1">{t('os_brand')}</label>
                             <select
                                 value={brand}
-                                onChange={e => { setBrand(e.target.value); setModel(''); setResults([]); setSearched(false); }}
+                                onChange={e => { setBrand(e.target.value); setModel(''); setResults([]); setFilterResults([]); setSearched(false); }}
                                 className={selectCls}
                             >
                                 <option value="">{t('os_select')}</option>
@@ -250,7 +287,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                             <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-[0.14em] mb-2 ml-1">{t('os_model')}</label>
                             <select
                                 value={model}
-                                onChange={e => { setModel(e.target.value); setResults([]); setSearched(false); }}
+                                onChange={e => { setModel(e.target.value); setResults([]); setFilterResults([]); setSearched(false); }}
                                 disabled={!brand}
                                 className={selectCls}
                             >
@@ -306,29 +343,25 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {results.map((result, i) => (
-                                    <div key={result.id} className="glass spotlight group rounded-3xl p-4 sm:p-5 flex items-center gap-4 transition-all duration-500 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: `${i * 0.08}s` }}>
-                                        <div className="relative w-20 h-20 bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 rounded-2xl p-2 flex-shrink-0 overflow-hidden flex items-center justify-center">
-                                            <span className="product-halo"></span>
-                                            <img src={imgSrc(result.image_url)} alt={result.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
-                                        </div>
-                                        <div className="flex-grow min-w-0">
-                                            <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em] mb-1">{result.category}</div>
-                                            <h4 className="font-black text-slate-900 dark:text-white text-base sm:text-lg leading-tight mb-2 tracking-tight">{result.name}</h4>
-                                            <div className="flex items-baseline gap-2">
-                                                <span className="font-bold text-slate-700 dark:text-slate-200">{(result.price_uzs[0] ?? 0).toLocaleString()}</span>
-                                                <span className="text-xs text-slate-500 dark:text-slate-400">{t('os_price_from')}</span>
-                                            </div>
-                                        </div>
-                                        <button
-                                            onClick={() => onAddToCart(result)}
-                                            className="btn-glow p-3 rounded-2xl flex-shrink-0"
-                                            aria-label={t('add_to_cart')}
-                                        >
-                                            <Droplet size={18} />
-                                        </button>
-                                    </div>
-                                ))}
+                                {results.map((result, i) => renderCard(result, i))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Mos moy filtri */}
+                    {searched && filterResults.length > 0 && (
+                        <div className="mt-8 pt-8 border-t border-dashed border-slate-900/10 dark:border-white/10 animate-slide-up">
+                            <div className="flex items-center mb-6">
+                                <div className="w-11 h-11 bg-gradient-to-br from-rose-500 to-orange-500 rounded-2xl flex items-center justify-center text-white mr-4 shadow-[0_0_24px_rgba(244,63,94,0.45)]">
+                                    <FilterIcon size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="font-bold text-slate-900 dark:text-white text-lg">{t('os_filter_title')}</h3>
+                                    <p className="text-slate-500 dark:text-slate-400 text-sm">{t('os_filter_desc', { car: `${brand} ${model}` })}</p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {filterResults.map((f, i) => renderCard(f, i))}
                             </div>
                         </div>
                     )}
