@@ -40,6 +40,26 @@ export const subscribeStore = (cb: (change: StoreChange) => void) => {
   };
 };
 
+/** Brauzer xotirasi (localStorage, ~5 MB) to'lganda chiqadigan xato */
+export class StorageFullError extends Error {
+  constructor() { super("Brauzer xotirasi to'ldi. Katta rasmlarni kichikroq rasm yoki havola (URL) bilan almashtiring."); }
+}
+const setItem = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === 'QuotaExceededError' || e.code === 22)) throw new StorageFullError();
+    throw e;
+  }
+};
+
+/** Buyurtma ichida mahsulotning faqat kerakli qismini saqlaymiz (xotira tejaladi) */
+const slimProduct = (p: Product): Product => ({
+  id: p.id, name: p.name, category: p.category, liters: p.liters, price_uzs: p.price_uzs,
+  image_url: p.image_url?.startsWith('data:') ? '' : p.image_url,
+  description: '', tags: [], seo: { title: '', meta_description: '' }, telegram_bot: p.telegram_bot,
+});
+
 const read = <T,>(key: string, fallback: T): T => {
   try {
     const raw = localStorage.getItem(key);
@@ -50,12 +70,12 @@ const read = <T,>(key: string, fallback: T): T => {
 };
 
 const writeProducts = (products: Product[], reason: StoreChange['reason'] = 'update') => {
-  localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  setItem(PRODUCTS_KEY, products);
   emit({ kind: 'products', reason });
 };
 
 const writeOrders = (orders: Order[], change: Omit<StoreChange, 'kind'> = { reason: 'update' }) => {
-  localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+  setItem(ORDERS_KEY, orders);
   emit({ kind: 'orders', ...change });
 };
 
@@ -95,7 +115,7 @@ export const getOrders = (): Order[] => read<Order[]>(ORDERS_KEY, []);
 
 export const saveOrder = (order: Order) => {
   const orders = getOrders();
-  orders.push(order);
+  orders.push({ ...order, items: order.items.map(i => ({ ...i, product: slimProduct(i.product) })) });
 
   // Sotuvlar statistikasi va ombordagi qoldiqni kamaytirish
   const products = getProducts();
@@ -113,7 +133,7 @@ export const saveOrder = (order: Order) => {
       products[prodIndex] = prod;
     }
   });
-  localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  setItem(PRODUCTS_KEY, products);
   writeOrders(orders, { reason: 'new-order', orderId: order.id });
   emit({ kind: 'products', reason: 'update' });
 };

@@ -104,25 +104,25 @@ body {
 .aurora span {
   position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
+  /* filter: blur() yo'q — radial gradient o'zi yumshoq; blur telefonlarda scroll'ni sekinlashtirardi */
   will-change: transform;
 }
 .aurora span:nth-child(1) {
   width: 55vmax; height: 55vmax;
   left: -15vmax; top: -20vmax;
-  background: radial-gradient(circle, var(--aurora-1), transparent 65%);
+  background: radial-gradient(circle closest-side, var(--aurora-1), transparent);
   animation: auroraDrift1 26s ease-in-out infinite alternate;
 }
 .aurora span:nth-child(2) {
   width: 45vmax; height: 45vmax;
   right: -15vmax; top: 20vh;
-  background: radial-gradient(circle, var(--aurora-2), transparent 65%);
+  background: radial-gradient(circle closest-side, var(--aurora-2), transparent);
   animation: auroraDrift2 32s ease-in-out infinite alternate;
 }
 .aurora span:nth-child(3) {
   width: 50vmax; height: 50vmax;
   left: 20vw; bottom: -30vmax;
-  background: radial-gradient(circle, var(--aurora-3), transparent 65%);
+  background: radial-gradient(circle closest-side, var(--aurora-3), transparent);
   animation: auroraDrift3 38s ease-in-out infinite alternate;
 }
 .aurora::after {
@@ -394,7 +394,8 @@ select.field option { color: #0b1220; background: #fff; }
 }
 
 /* Sahifa almashinuvi */
-.page-enter { animation: pageEnter 0.6s cubic-bezier(.2,.8,.2,1) both; }
+/* "backwards": animatsiya tugagach transform/filter qolmaydi, aks holda ichidagi position:fixed elementlar buziladi */
+.page-enter { animation: pageEnter 0.6s cubic-bezier(.2,.8,.2,1) backwards; }
 @keyframes pageEnter {
   from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: none; }
@@ -470,16 +471,23 @@ select.field option { color: #0b1220; background: #fff; }
   0% { transform: scale(1) translate3d(0, 0, 0); }
   100% { transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
 }
-.hero-sweep {
-  background: linear-gradient(105deg, transparent 35%, rgba(186, 230, 253, 0.10) 45%, rgba(255, 255, 255, 0.18) 50%, rgba(186, 230, 253, 0.10) 55%, transparent 65%);
-  background-size: 250% 100%;
+.hero-sweep { overflow: hidden; }
+.hero-sweep::before {
+  /* faqat transform animatsiyasi — GPU'da, har kadrda qayta chizilmaydi */
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -60%;
+  width: 60%;
+  background: linear-gradient(105deg, transparent 0%, rgba(186, 230, 253, 0.10) 35%, rgba(255, 255, 255, 0.18) 50%, rgba(186, 230, 253, 0.10) 65%, transparent 100%);
   mix-blend-mode: screen;
+  will-change: transform;
   animation: heroSweep 9s cubic-bezier(.4,0,.2,1) infinite;
   animation-delay: 1.5s;
 }
 @keyframes heroSweep {
-  0% { background-position: 130% 0; }
-  45%, 100% { background-position: -130% 0; }
+  0% { transform: translate3d(0, 0, 0); }
+  45%, 100% { transform: translate3d(280%, 0, 0); }
 }
 .hero-particle {
   position: absolute;
@@ -509,4 +517,51 @@ select.field option { color: #0b1220; background: #fff; }
   20%, 80% { transform: translateX(4px); }
   30%, 50%, 70% { transform: translateX(-8px); }
   40%, 60% { transform: translateX(8px); }
+}
+
+/* =========================================================
+   Telefon va planshetlar: tezlik uchun yengillashtirilgan effektlar
+   (orqa fon blur'i va doimiy animatsiyalar eng ko'p "qotish"ga sabab bo'ladi)
+   ========================================================= */
+@media (max-width: 767px), (hover: none) {
+  :root { --glass-solid: rgba(255, 255, 255, 0.86); }
+  .dark { --glass-solid: rgba(20, 28, 46, 0.86); }
+
+  .aurora span { animation: none; will-change: auto; }
+  .aurora::after { display: none; }
+
+  /* Ko'p sonli kartalarda jonli blur o'rniga yarim shaffof fon */
+  .glass {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass-strong, .glass-dark {
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
+  }
+  .field, .eyebrow { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+  .glow-border::after { animation: none; --angle: 200deg; }
+  .glow-border > .glow-halo { display: none; }
+  .spotlight::after { display: none; }
+  .product-halo { filter: none; opacity: 0.6; }
+  .text-shimmer { animation: none; }
+  .animate-float { animation: none; }
+  .hero-particle:nth-child(n+9) { display: none; }
+
+  .reveal {
+    filter: none;
+    transform: translateY(16px);
+    transition: opacity 0.6s cubic-bezier(.2,.8,.2,1), transform 0.6s cubic-bezier(.2,.8,.2,1);
+  }
+  .reveal.is-visible { transform: none; }
+
+  .eyebrow { letter-spacing: 0.1em; font-size: 0.66rem; }
+}
+.eyebrow { max-width: 100%; flex-wrap: wrap; justify-content: center; text-align: center; }
+
+/* iOS Safari 16px dan kichik maydonga bosilganda sahifani kattalashtiradi — buning oldini olamiz */
+@media (max-width: 767px) {
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
 }

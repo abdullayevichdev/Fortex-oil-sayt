@@ -55,6 +55,8 @@ export const sendOrderToTelegram = async (order: Order) => {
 
       // 2-qadam: Har bir mahsulot rasmini alohida yuborish
       for (const item of order.items) {
+        // Telegram faqat internetdagi havolani qabul qiladi (qurilmadan yuklangan rasm bo'lsa — o'tkazib yuboriladi)
+        if (!/^https?:\/\//.test(item.product.image_url || '')) continue;
         const caption = `<b>${escapeHtml(item.product.name)}</b>\n` +
           `Hajm: ${escapeHtml(item.selectedLiter)}\n` +
           `Soni: ${item.quantity} ta\n` +

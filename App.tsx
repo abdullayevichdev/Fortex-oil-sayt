@@ -20,17 +20,39 @@ const Layout: React.FC = () => {
   // Hide Navbar and Footer if current path starts with /admin
   const isAdmin = location.pathname.startsWith('/admin');
 
+  /**
+   * Savatni joriy mahsulot ma'lumotlari bilan moslash:
+   * narx o'zgargan bo'lsa yangilanadi, o'chirilgan mahsulot yoki hajm savatdan olib tashlanadi.
+   */
+  const syncCart = (items: CartItem[], prods: Product[]): CartItem[] =>
+    items.flatMap(item => {
+      const p = prods.find(x => x.id === item.product.id);
+      if (!p) return [];
+      const i = p.liters.indexOf(item.selectedLiter);
+      if (i < 0) return [];
+      return [{ ...item, product: p, selectedPrice: p.price_uzs[i] ?? item.selectedPrice }];
+    });
+
   useEffect(() => {
-    // Load products from storage
-    setProducts(getProducts());
+    const prods = getProducts();
+    setProducts(prods);
 
-    // Load cart from session storage if exists
-    const savedCart = sessionStorage.getItem('cart');
-    if (savedCart) setCart(JSON.parse(savedCart));
+    let saved: CartItem[] = [];
+    try { saved = JSON.parse(sessionStorage.getItem('cart') || '[]'); } catch { saved = []; }
+    const synced = syncCart(saved, prods);
+    setCart(synced);
+    sessionStorage.setItem('cart', JSON.stringify(synced));
 
-    // Real-time: admin panelda mahsulot o'zgarsa, do'kon darhol yangilanadi
+    // Real-time: admin panelda mahsulot o'zgarsa, do'kon va savat darhol yangilanadi
     return subscribeStore(change => {
-      if (change.kind === 'products') setProducts(getProducts());
+      if (change.kind !== 'products') return;
+      const next = getProducts();
+      setProducts(next);
+      setCart(prev => {
+        const c = syncCart(prev, next);
+        sessionStorage.setItem('cart', JSON.stringify(c));
+        return c;
+      });
     });
   }, []);
 

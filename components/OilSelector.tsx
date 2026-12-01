@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Product } from '../types';
 import { Search, ChevronRight, Droplet, Car, CheckCircle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
-import { handleImageError } from '../utils/image';
+import { handleImageError, imgSrc } from '../utils/image';
 
 interface OilSelectorProps {
     products: Product[];
@@ -321,7 +321,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                                     <div key={result.id} className="glass spotlight group rounded-3xl p-4 sm:p-5 flex items-center gap-4 transition-all duration-500 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: `${i * 0.08}s` }}>
                                         <div className="relative w-20 h-20 bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 rounded-2xl p-2 flex-shrink-0 overflow-hidden flex items-center justify-center">
                                             <span className="product-halo"></span>
-                                            <img src={result.image_url} alt={result.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
+                                            <img src={imgSrc(result.image_url)} alt={result.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
                                         </div>
                                         <div className="flex-grow min-w-0">
                                             <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em] mb-1">{result.category}</div>

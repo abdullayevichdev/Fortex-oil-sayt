@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Download, Phone, ChevronDown, CreditCard, Banknote, ShoppingBag, Copy } from 'lucide-react';
-import { Order } from '../../types';
-import { handleImageError } from '../../utils/image';
+import { Order, Product } from '../../types';
+import { handleImageError, imgSrc } from '../../utils/image';
 import { fmt, fmtUZS, fmtDateTime, timeAgo, downloadCSV, STATUS_META, STATUS_ORDER, StatusChip, EmptyState, useToast } from './ui';
 
 type Filter = 'all' | Order['status'];
@@ -11,9 +11,13 @@ interface Props {
   orders: Order[];
   freshIds: Set<string>;
   onStatus: (id: string, status: Order['status']) => void;
+  products: Product[];
 }
 
-const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus }) => {
+const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products }) => {
+  // Buyurtmada rasm saqlanmagan bo'lishi mumkin — joriy mahsulotdan olamiz
+  const imgById = useMemo(() => new Map(products.map(p => [p.id, p.image_url])), [products]);
+  const imageOf = (p: Product) => p.image_url || imgById.get(p.id) || '';
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('new');
@@ -96,7 +100,7 @@ const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus }) => {
                   <button onClick={() => setOpen(isOpen ? null : o.id)} className="flex-1 min-w-0 flex items-center gap-4 text-left" aria-expanded={isOpen}>
                     <div className="flex -space-x-3 shrink-0">
                       {o.items.slice(0, 3).map((i, k) => (
-                        <span key={k} className="w-11 h-11 rounded-xl bg-white border-2 border-white dark:border-slate-800 p-1 flex items-center justify-center shadow-sm"><img src={i.product.image_url} alt="" onError={handleImageError} className="max-w-full max-h-full object-contain" /></span>
+                        <span key={k} className="w-11 h-11 rounded-xl bg-white border-2 border-white dark:border-slate-800 p-1 flex items-center justify-center shadow-sm"><img src={imgSrc(imageOf(i.product))} alt="" onError={handleImageError} className="max-w-full max-h-full object-contain" /></span>
                       ))}
                     </div>
                     <div className="min-w-0">
@@ -138,7 +142,7 @@ const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus }) => {
                       <ul className="space-y-2">
                         {o.items.map((i, k) => (
                           <li key={k} className="flex items-center gap-3 rounded-2xl p-2 bg-white/40 dark:bg-white/[0.03]">
-                            <span className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center shrink-0"><img src={i.product.image_url} alt="" onError={handleImageError} className="max-w-full max-h-full object-contain" /></span>
+                            <span className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center shrink-0"><img src={imgSrc(imageOf(i.product))} alt="" onError={handleImageError} className="max-w-full max-h-full object-contain" /></span>
                             <div className="flex-1 min-w-0">
                               <p className="font-bold text-sm text-slate-900 dark:text-white truncate">{i.product.name}</p>
                               <p className="text-xs text-slate-500 dark:text-slate-400">{i.selectedLiter} · {fmt(i.selectedPrice)} × {i.quantity}</p>

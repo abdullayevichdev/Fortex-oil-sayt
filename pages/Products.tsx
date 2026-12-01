@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Product, CATEGORIES } from '../types';
 import ProductCard from '../components/ProductCard';
 import Modal from '../components/Modal';
 import { Search, Filter, Layers, Check, ChevronDown, SlidersHorizontal, X, Star, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { sendReviewToTelegram } from '../services/telegram';
-import { handleImageError } from '../utils/image';
+import { handleImageError, imgSrc } from '../utils/image';
 
 interface ProductsProps {
   products: Product[];
@@ -55,6 +55,28 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const { t } = useLanguage();
+
+  // Mobil filtr paneli: Esc bilan yopish va orqa fon scroll'ini to'xtatish
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsFilterOpen(false); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [isFilterOpen]);
+
+  // Admin mahsulotni o'zgartirsa, ochiq oynadagi ma'lumot ham yangilanadi
+  useEffect(() => {
+    if (!selectedProduct) return;
+    const fresh = products.find(p => p.id === selectedProduct.id);
+    if (!fresh) { setSelectedProduct(null); return; }
+    if (fresh !== selectedProduct) {
+      setSelectedProduct(prev => (prev ? { ...fresh, reviews: prev.reviews, rating: prev.rating } : prev));
+      if (!fresh.liters.includes(selectedLiterForModal)) setSelectedLiterForModal(fresh.liters[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
 
   // Extract unique brands and viscosities
   const allBrands = useMemo(() => {
@@ -340,7 +362,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6">
               {filteredProducts.map((product, index) => (
                 <div key={product.id} className="reveal" style={{ ['--d' as any]: `${(index % 3) * 0.07}s` }}>
                   <ProductCard
@@ -407,7 +429,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
             <div className="relative bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 p-8 rounded-[28px] flex items-center justify-center overflow-hidden group min-h-[280px] md:sticky md:top-24 md:self-start">
               <span className="product-halo" style={{ opacity: 0.9 }}></span>
               <img
-                src={selectedProduct.image_url}
+                src={imgSrc(selectedProduct.image_url)}
                 alt={selectedProduct.name}
                 onError={handleImageError}
                 className="relative max-h-96 object-contain drop-shadow-[0_30px_30px_rgba(15,23,42,0.3)] transition duration-700 group-hover:scale-105 group-hover:-rotate-2 mix-blend-multiply animate-float"
