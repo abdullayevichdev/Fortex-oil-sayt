@@ -23,6 +23,7 @@ const getBrand = (name: string): string => {
 
   // Custom mappings
   if (n.includes('eco filter')) return 'Eco Filter';
+  if (n.includes('kor-tech')) return 'Kor-Tech';
   if (n.includes('filtr.uz')) return 'Filtr.uz';
   if (n.includes('epsent')) return 'Epsent';
   if (n.includes('fortex')) return 'Fortex';

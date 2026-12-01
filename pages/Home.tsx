@@ -53,14 +53,6 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
     };
   }, []);
 
-  // Suzib yuruvchi yorug'lik zarrachalari (bir marta hisoblanadi)
-  const particles = React.useMemo(() => Array.from({ length: 22 }, (_, i) => ({
-    left: `${(i * 37) % 100}%`,
-    size: 2 + ((i * 7) % 5),
-    delay: `${-((i * 1.3) % 14)}s`,
-    duration: `${10 + ((i * 5) % 9)}s`,
-    drift: `${((i % 2 ? 1 : -1) * (10 + (i * 3) % 30))}px`,
-  })), []);
 
   // Tanlangan mahsulotlarni tartib bo'yicha olish; topilmasa birinchi 6 tasi bilan to'ldirish
   // "Eng mashhur" — haqiqiy sotuvlar bo'yicha (bir xil bo'lsa: "Top Product" belgisi, keyin reyting). Tugaganlar chiqmaydi.
@@ -104,18 +96,9 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
         {/* Yengil overlay - rasm tiniq, lekin chap tomondagi yozuvlar o'qiladigan bo'lsin */}
         <div className="absolute inset-0 bg-gradient-to-r from-fortex-dark/95 via-fortex-dark/60 to-fortex-dark/20 z-10 transition-colors"></div>
 
-        {/* Hero effektlari: yorug'lik nuri o'tishi, chekka soya va zarrachalar */}
+        {/* Hero effektlari: yorug'lik nuri o'tishi va chekka soya */}
         <div className="hero-sweep absolute inset-0 z-10 pointer-events-none" aria-hidden="true"></div>
         <div className="absolute inset-0 z-10 pointer-events-none shadow-[inset_0_0_180px_40px_rgba(2,6,23,0.55)]" aria-hidden="true"></div>
-        <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden" aria-hidden="true">
-          {particles.map((p, i) => (
-            <span
-              key={i}
-              className="hero-particle"
-              style={{ left: p.left, width: p.size, height: p.size, animationDelay: p.delay, animationDuration: p.duration, ['--drift' as any]: p.drift }}
-            />
-          ))}
-        </div>
 
         <div className="container mx-auto px-4 relative z-20 pt-16">
           <div className="max-w-3xl space-y-8">

@@ -17,6 +17,10 @@ export const withFits = (tags: string[], fits: string[]) => [
 const ALIASES: Record<string, string[]> = {
   jiguli: ['2101', '2102', '2103', '2104', '2105', '2106', '2107'],
   zhiguli: ['2101', '2102', '2103', '2104', '2105', '2106', '2107'],
+  // "Nexia 2" modellar ro'yxatida "Nexia 1/2 (DOHC)" deb yozilgan
+  'nexia 2': ['nexia 1/2'],
+  // BYD Song: ro'yxatda "Song Plus DM-i" (marka: "BYD (Hybrid/PHEV)")
+  'byd song': ['byd (hybrid/phev) song'],
 };
 
 /** Tanlangan avtomobilga mosmi (marka yoki model nomi bo'yicha) */

@@ -102,4 +102,4 @@ Shu bilan birga hostingdagi **`VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_IDS
 | `02_seed.sql` | 37 ta boshlang'ich mahsulot (`node scripts/generate-seed.mjs` bilan `data.ts` dan yaratiladi) |
 | `03_admin_va_telegram.sql` | sizni admin qilish va Telegram sozlamalari |
 | `04_realtime_va_sozlamalar.sql` | sayt sozlamalari, reytinglar, buyurtmani kuzatish |
-| `05_moy_filtrlari.sql` | "Oil Filter" kategoriyasi va 5 ta moy filtri |
+| `06_filtrlar_va_kategoriya.sql` | 7 ta moy filtri; kategoriya cheklovi olib tashlanadi (keyin yangi mahsulotlar admin paneldagi "Bazaga qo'shish" tugmasi bilan qo'shiladi) |

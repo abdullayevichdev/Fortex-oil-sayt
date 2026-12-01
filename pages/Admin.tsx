@@ -6,9 +6,11 @@ import { Product, Order } from '../types';
 import {
   getCachedProducts, fetchProducts, fetchOrders, saveProduct, restoreProducts, deleteProducts, updateOrderStatus, resetStatistics,
   subscribe, StorageFullError, adminLoginMode, adminSignIn, adminSignOut, getAdminSession, backendName,
+  insertMissingProducts,
   fetchBookings, updateBookingStatus, deleteBooking, fetchAllReviews, setReviewApproved, deleteReview, fetchSettings, saveSettings,
 } from '../services/api';
 import { BookingRecord, ReviewRecord, SiteSettings, DEFAULT_SETTINGS } from '../types';
+import { initialProducts } from '../data';
 import { useTheme } from '../contexts/ThemeContext';
 import Dashboard from './admin/Dashboard';
 import ProductsManager from './admin/ProductsManager';
@@ -264,6 +266,23 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     }
   };
 
+  /* ---------- Katalogni bazaga moslash ---------- */
+  // Saytga yangi mahsulot (masalan, filtrlar) qo'shilganda, ular bazada bo'lmasa — bir tugma bilan qo'shiladi
+  const missingProducts = useMemo(
+    () => (loading ? [] : initialProducts.filter(p => !products.some(x => x.id === p.id))),
+    [products, loading]
+  );
+  const [syncing, setSyncing] = useState(false);
+  const handleSyncCatalog = async () => {
+    setSyncing(true);
+    const ok = await run(() => insertMissingProducts(missingProducts));
+    setSyncing(false);
+    if (ok) {
+      await refreshProducts();
+      push({ kind: 'success', title: `${missingProducts.length} ta mahsulot bazaga qo'shildi`, desc: "Saytda barcha mijozlarda darhol ko'rinadi" });
+    }
+  };
+
   /* ---------- Yozilishlar / izohlar / sozlamalar ---------- */
   const handleBookingStatus = async (id: string, status: BookingRecord['status']) => {
     const prev = bookings;
@@ -398,6 +417,18 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
               </div>
               <Dashboard orders={orders} products={products} onGoOrders={() => setTab('orders')} onEditProduct={openEdit} />
             </>
+          )}
+          {tab === 'products' && missingProducts.length > 0 && (
+            <div className="glass glow-border rounded-[24px] p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 animate-scale-in">
+              <span className="glow-halo"></span>
+              <div className="flex-1 min-w-0">
+                <p className="font-black text-slate-900 dark:text-white">Katalogda {missingProducts.length} ta yangi mahsulot bor, lekin ular bazada yo'q</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{missingProducts.map(p => p.name).join(' · ')}</p>
+              </div>
+              <button onClick={handleSyncCatalog} disabled={syncing} className="btn-glow px-5 py-3 rounded-2xl font-bold text-sm whitespace-nowrap">
+                {syncing ? 'Qo\'shilmoqda…' : 'Bazaga qo\'shish'}
+              </button>
+            </div>
           )}
           {tab === 'products' && (
             <ProductsManager products={products} onNew={openNew} onEdit={openEdit} onDuplicate={duplicate} onDelete={handleDelete} onQuickStock={handleQuickStock} />
