@@ -1,583 +1,326 @@
-import React, { useState, useEffect } from 'react';
-import { Product, Order, CATEGORIES } from '../types';
-import { getProducts, saveProduct, deleteProduct, getOrders, updateOrderStatus, resetStatistics } from '../services/storage';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { jsPDF } from "jspdf";
-import { Settings, Package, ShoppingBag, LogOut, Edit, Trash, Plus, Lock, Image as ImageIcon, Home, ExternalLink, ChevronRight, FileText, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { handleImageError } from '../utils/image';
+import { jsPDF } from 'jspdf';
+import { LayoutDashboard, Package, ShoppingBag, LogOut, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink } from 'lucide-react';
+import { Product, Order } from '../types';
+import {
+  getProducts, saveProduct, saveProducts, deleteProducts, getOrders, updateOrderStatus, resetStatistics, subscribeStore,
+} from '../services/storage';
+import { useTheme } from '../contexts/ThemeContext';
+import Dashboard from './admin/Dashboard';
+import ProductsManager from './admin/ProductsManager';
+import OrdersManager from './admin/OrdersManager';
+import ProductEditor, { blankProduct } from './admin/ProductEditor';
+import { ToastProvider, useToast, ConfirmDialog, fmt, fmtUZS, STATUS_META, STATUS_ORDER } from './admin/ui';
 
-const Admin: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+type Tab = 'dashboard' | 'products' | 'orders';
+const AUTH_KEY = 'fortex_admin_auth';
+
+/* ================= Kirish oynasi ================= */
+const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
   const [password, setPassword] = useState('');
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'products' | 'orders'>('dashboard');
-  const [products, setProducts] = useState<Product[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
+  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      setProducts(getProducts());
-      setOrders(getOrders());
-    }
-  }, [isAuthenticated, activeTab]);
-
-  const handleLogin = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD || '1980';
     if (password === adminPassword) {
-      setIsAuthenticated(true);
+      sessionStorage.setItem(AUTH_KEY, '1');
+      onOk();
     } else {
-      alert("Noto'g'ri kod");
+      setError(true);
+      setTimeout(() => setError(false), 600);
     }
   };
-
-  // --- Logic ---
-  const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-  const totalOrders = orders.length;
-  const salesData = Object.values(CATEGORIES).map(cat => {
-    const count = orders.reduce((acc, order) => {
-      return acc + order.items.filter(i => i.product.category === cat).reduce((s, i) => s + i.quantity, 0);
-    }, 0);
-    return { name: cat, sales: count };
-  });
-
-  const handleResetStats = () => {
-    if (window.confirm("Diqqat! Barcha statistika va buyurtmalar tarixi o'chiriladi. davom etasizmi?")) {
-      resetStatistics();
-      setOrders([]);
-      setProducts(getProducts());
-    }
-  };
-
-  const handleExportStats = () => {
-    const doc = new jsPDF();
-
-    // Header
-    doc.setFontSize(22);
-    doc.setFont("helvetica", "bold");
-    doc.text("Fortex Oil", 105, 20, { align: "center" });
-
-    doc.setFontSize(16);
-    doc.setFont("helvetica", "normal");
-    doc.text("Statistika Hisoboti", 105, 30, { align: "center" });
-
-    doc.setLineWidth(0.5);
-    doc.line(20, 35, 190, 35);
-
-    // Date
-    doc.setFontSize(10);
-    doc.text(`Sana: ${new Date().toLocaleString()}`, 20, 45);
-
-    // General Stats
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("Umumiy Ko'rsatkichlar", 20, 60);
-
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
-    doc.text(`Jami Buyurtmalar: ${totalOrders} ta`, 30, 70);
-    doc.text(`Jami Tushum: ${totalRevenue.toLocaleString()} UZS`, 30, 80);
-    doc.text(`Mahsulotlar Soni: ${products.length} ta`, 30, 90);
-
-    // Sales by Category
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text("Kategoriyalar Bo'yicha:", 20, 110);
-
-    let y = 120;
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
-
-    salesData.forEach((item) => {
-      doc.text(`${item.name}: ${item.sales} ta`, 30, y);
-      y += 10;
-    });
-
-    // Footer
-    doc.line(20, y + 10, 190, y + 10);
-    doc.setFontSize(10);
-    doc.text("Administrator imzosi: _________________", 20, y + 25);
-
-    doc.save("fortex_hisobot.pdf");
-  };
-
-  const handleSaveProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingProduct && editingProduct.name) {
-      const prodToSave = {
-        ...editingProduct,
-        id: editingProduct.id || `prod_${Date.now()}`,
-        liters: typeof editingProduct.liters === 'string' ? (editingProduct.liters as string).split(',').map(s => s.trim()) : editingProduct.liters,
-      } as Product;
-
-      saveProduct(prodToSave);
-      setProducts(getProducts());
-      setEditingProduct(null);
-    }
-  };
-
-  const handleDeleteProduct = (id: string) => {
-    if (window.confirm("O'chirishni tasdiqlaysizmi?")) {
-      deleteProduct(id);
-      setProducts(getProducts());
-    }
-  };
-
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 relative overflow-hidden p-4">
-        {/* Animated Background */}
-        <div className="absolute inset-0 z-0">
-          <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-blue-600/35 rounded-full blur-[120px] animate-float"></div>
-          <div className="absolute bottom-[-20%] right-[-10%] w-[55%] h-[55%] bg-violet-600/25 rounded-full blur-[120px] animate-float" style={{ animationDelay: '-3s' }}></div>
-          <div className="absolute top-[30%] right-[20%] w-[30%] h-[30%] bg-cyan-500/20 rounded-full blur-[100px]"></div>
-        </div>
-
-        <div className="glass-dark glow-border p-8 sm:p-10 rounded-[32px] w-full max-w-md z-10 animate-scale-in">
-          <span className="glow-halo"></span>
-          <div className="flex justify-center mb-6">
-            <div className="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl shadow-[0_0_40px_rgba(59,130,246,0.6),inset_0_1px_0_rgba(255,255,255,0.4)]">
-              <Lock className="text-white" size={30} />
-            </div>
-          </div>
-          <h2 className="text-3xl font-black text-center mb-2 text-white tracking-tight">Admin Panel</h2>
-          <p className="text-center text-white/50 mb-8 text-sm">Tizimga kirish uchun maxsus kodni kiriting</p>
-
-          <form onSubmit={handleLogin}>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Kirish kodi"
-              className="w-full bg-white/5 border border-white/10 text-white p-4 rounded-2xl mb-6 text-center text-2xl tracking-[1em] focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2),0_0_30px_rgba(59,130,246,0.3)] outline-none transition placeholder-white/25 placeholder:tracking-normal placeholder:text-base"
-              autoFocus
-            />
-            <button className="btn-glow w-full py-4 rounded-2xl font-bold">
-              Tizimga Kirish
-            </button>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
-      {/* Sidebar */}
-      <div className="w-72 bg-slate-950 text-white flex flex-col shadow-[10px_0_40px_-10px_rgba(37,99,235,0.35)] z-20 transition-all relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-20 -left-20 w-64 h-64 bg-blue-600/30 rounded-full blur-[80px]"></div>
-        <div className="p-8 border-b border-gray-800">
-          <span className="text-2xl font-black italic tracking-tighter text-white">
-            FORTEX<span className="text-shimmer">.UZ</span>
-          </span>
-          <p className="text-xs text-gray-500 mt-2 uppercase tracking-wider">Boshqaruv Paneli</p>
-        </div>
-        <nav className="flex-grow p-4 space-y-2 overflow-y-auto">
-          <p className="px-4 text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 mt-4">Menu</p>
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`w-full flex items-center p-3 rounded-xl transition-all duration-300 font-medium ${activeTab === 'dashboard' ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(59,130,246,0.5),inset_0_1px_0_rgba(255,255,255,0.3)] translate-x-1' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
-          >
-            <Settings size={18} className="mr-3" /> Dashboard
-          </button>
-          <button
-            onClick={() => setActiveTab('products')}
-            className={`w-full flex items-center p-3 rounded-xl transition-all duration-300 font-medium ${activeTab === 'products' ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(59,130,246,0.5),inset_0_1px_0_rgba(255,255,255,0.3)] translate-x-1' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
-          >
-            <Package size={18} className="mr-3" /> Mahsulotlar
-          </button>
-          <button
-            onClick={() => setActiveTab('orders')}
-            className={`w-full flex items-center p-3 rounded-xl transition-all duration-300 font-medium ${activeTab === 'orders' ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(59,130,246,0.5),inset_0_1px_0_rgba(255,255,255,0.3)] translate-x-1' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
-          >
-            <ShoppingBag size={18} className="mr-3" /> Buyurtmalar
-          </button>
-
-          <p className="px-4 text-xs font-bold text-gray-500 uppercase tracking-widest mb-2 mt-8">Sayt</p>
-          <Link
-            to="/"
-            className="w-full flex items-center p-3 rounded-xl text-gray-400 hover:bg-white/5 hover:text-white transition-all duration-300 font-medium group"
-          >
-            <Home size={18} className="mr-3 group-hover:text-blue-400 transition-colors" /> Bosh Sahifa
-          </Link>
-          <Link
-            to="/products"
-            className="w-full flex items-center p-3 rounded-xl text-gray-400 hover:bg-white/5 hover:text-white transition-all duration-300 font-medium group"
-          >
-            <ExternalLink size={18} className="mr-3 group-hover:text-blue-400 transition-colors" /> Mahsulotlar
-          </Link>
-        </nav>
-        <button onClick={() => setIsAuthenticated(false)} className="p-6 flex items-center text-gray-400 hover:text-red-400 transition border-t border-gray-800">
-          <LogOut size={20} className="mr-3" /> Chiqish
-        </button>
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 relative overflow-hidden p-4">
+      <div className="absolute inset-0 z-0">
+        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-blue-600/35 rounded-full blur-[120px] animate-float"></div>
+        <div className="absolute bottom-[-20%] right-[-10%] w-[55%] h-[55%] bg-violet-600/25 rounded-full blur-[120px] animate-float" style={{ animationDelay: '-3s' }}></div>
+        <div className="absolute top-[30%] right-[20%] w-[30%] h-[30%] bg-cyan-500/20 rounded-full blur-[100px]"></div>
       </div>
 
-      {/* Main Content */}
-      <div className="flex-grow overflow-y-auto p-8 bg-slate-50 scroll-smooth">
-
-        {/* Dashboard Tab */}
-
-        {activeTab === 'dashboard' && (
-          <div className="space-y-8 animate-fade-in max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-              <h2 className="text-3xl font-black text-slate-800">Umumiy Statistika</h2>
-              <div className="flex gap-3">
-                <button
-                  onClick={handleExportStats}
-                  className="flex items-center px-4 py-2 bg-slate-800 text-white rounded-xl hover:bg-slate-700 transition shadow-lg shadow-slate-500/30"
-                >
-                  <FileText size={18} className="mr-2" /> Statistikani Chiqarish
-                </button>
-                <button
-                  onClick={handleResetStats}
-                  className="flex items-center px-4 py-2 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition"
-                >
-                  <RefreshCw size={18} className="mr-2" /> Statistikani Asliga Qaytarish
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition duration-300">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Jami Buyurtmalar</h3>
-                    <p className="text-4xl font-black text-slate-800 mt-2">{totalOrders}</p>
-                  </div>
-                  <div className="bg-blue-50 p-3 rounded-2xl text-fortex-primary"><ShoppingBag size={24} /></div>
-                </div>
-                <div className="w-full bg-gray-100 rounded-full h-1.5"><div className="bg-fortex-primary h-1.5 rounded-full shadow-lg shadow-blue-500/50" style={{ width: '70%' }}></div></div>
-              </div>
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition duration-300">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Jami Tushum</h3>
-                    <p className="text-3xl font-black text-slate-800 mt-2 tracking-tight">{totalRevenue.toLocaleString()} <span className="text-sm text-gray-400 font-medium">UZS</span></p>
-                  </div>
-                  <div className="bg-green-50 p-3 rounded-2xl text-green-600"><div className="font-black text-xl">$</div></div>
-                </div>
-                <div className="w-full bg-gray-100 rounded-full h-1.5"><div className="bg-green-500 h-1.5 rounded-full shadow-lg shadow-green-500/50" style={{ width: '50%' }}></div></div>
-              </div>
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition duration-300">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Mahsulotlar Soni</h3>
-                    <p className="text-4xl font-black text-slate-800 mt-2">{products.length}</p>
-                  </div>
-                  <div className="bg-purple-50 p-3 rounded-2xl text-purple-600"><Package size={24} /></div>
-                </div>
-                <div className="w-full bg-gray-100 rounded-full h-1.5"><div className="bg-purple-500 h-1.5 rounded-full shadow-lg shadow-purple-500/50" style={{ width: '90%' }}></div></div>
-              </div>
-            </div>
-
-            <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 h-[500px]">
-              <h3 className="font-bold text-xl mb-6 text-slate-800">Sotuvlar Statistikasi</h3>
-              <ResponsiveContainer width="100%" height="90%">
-                <BarChart data={salesData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} dy={10} tick={{ fill: '#64748b', fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-                  <Tooltip
-                    cursor={{ fill: '#f8fafc' }}
-                    contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '12px', color: '#fff', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
-                  />
-                  <Bar dataKey="sales" fill="#2563eb" radius={[6, 6, 0, 0]} barSize={40} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+      <div className={`glass-dark glow-border p-8 sm:p-10 rounded-[32px] w-full max-w-md z-10 animate-scale-in ${error ? 'animate-[shake_0.45s_ease-in-out]' : ''}`}>
+        <span className="glow-halo"></span>
+        <div className="flex justify-center mb-6">
+          <div className="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl shadow-[0_0_40px_rgba(59,130,246,0.6),inset_0_1px_0_rgba(255,255,255,0.4)]">
+            <Lock className="text-white" size={30} />
           </div>
-        )}
+        </div>
+        <h2 className="text-3xl font-black text-center mb-2 text-white tracking-tight">Admin Panel</h2>
+        <p className="text-center text-white/50 mb-8 text-sm">Tizimga kirish uchun maxsus kodni kiriting</p>
 
-        {/* Products Tab */}
-        {activeTab === 'products' && (
-          <div className="animate-fade-in max-w-7xl mx-auto">
-            <div className="flex justify-between items-center mb-8">
-              <div>
-                <h2 className="text-3xl font-black text-slate-800">Mahsulotlar</h2>
-                <p className="text-gray-500 mt-1">Jami {products.length} ta mahsulot mavjud</p>
-              </div>
-              <button
-                onClick={() => setEditingProduct({
-                  id: '', name: '', category: 'Motor Oil', liters: ['1L'], price_uzs: [0], stock: [0],
-                  image_url: 'https://picsum.photos/seed/new/400/400', description: '', tags: [],
-                  seo: { title: '', meta_description: '' },
-                  telegram_bot: { buy_button: true, status_sequence: [], admin_notification: true, pdf_receipt: true, payment_card: '', user_data_required: [] }
-                })}
-                className="bg-fortex-primary text-white px-6 py-3 rounded-xl hover:bg-blue-600 shadow-lg shadow-blue-500/30 flex items-center font-bold transition transform hover:-translate-y-0.5"
-              >
-                <Plus size={20} className="mr-2" /> Yangi Mahsulot
-              </button>
-            </div>
-
-            {editingProduct && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-                <div className="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto border border-gray-100">
-                  <h3 className="text-2xl font-bold mb-6 text-slate-800 border-b pb-4">{editingProduct.id ? 'Mahsulotni Tahrirlash' : 'Yangi Mahsulot'}</h3>
-                  <form onSubmit={handleSaveProduct} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="col-span-1">
-                      <label className="block text-sm font-bold text-gray-700 mb-2">Mahsulot Nomi</label>
-                      <input className="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-fortex-primary outline-none transition" placeholder="Masalan: Shell Helix" value={editingProduct.name} onChange={e => setEditingProduct({ ...editingProduct, name: e.target.value })} required />
-                    </div>
-                    <div className="col-span-1">
-                      <label className="block text-sm font-bold text-gray-700 mb-2">Kategoriya</label>
-                      <select className="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-fortex-primary outline-none bg-white transition" value={editingProduct.category} onChange={e => setEditingProduct({ ...editingProduct, category: e.target.value as any })}>
-                        {Object.values(CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </div>
-
-                    <div className="col-span-1 md:col-span-2 bg-gray-50 p-6 rounded-2xl border border-gray-200">
-                      <label className="block text-sm font-bold text-gray-700 mb-4">Mahsulot Variantlari (Hajm va Narx)</label>
-                      <div className="space-y-3">
-                        {editingProduct.liters?.map((liter, idx) => (
-                          <div key={idx} className="flex gap-4 items-start">
-                            <div className="flex-1">
-                              <label className="text-xs font-bold text-gray-500 mb-1 block">Hajm</label>
-                              <input
-                                className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:ring-2 focus:ring-fortex-primary outline-none"
-                                placeholder="1L"
-                                value={liter}
-                                onChange={(e) => {
-                                  const newLiters = [...(editingProduct.liters || [])];
-                                  newLiters[idx] = e.target.value;
-                                  setEditingProduct({ ...editingProduct, liters: newLiters });
-                                }}
-                              />
-                            </div>
-                            <div className="flex-1">
-                              <label className="text-xs font-bold text-gray-500 mb-1 block">Narx (so'm)</label>
-                              <input
-                                type="number"
-                                className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:ring-2 focus:ring-fortex-primary outline-none"
-                                placeholder="100000"
-                                value={editingProduct.price_uzs?.[idx] || ''}
-                                onChange={(e) => {
-                                  const newPrice = Number(e.target.value);
-                                  const newPrices = [...(editingProduct.price_uzs || [])];
-                                  newPrices[idx] = newPrice;
-
-                                  // Auto-calculate logic
-                                  const currentLiterStr = editingProduct.liters?.[idx] || '';
-                                  const parseVolume = (str: string) => {
-                                    const match = str.match(/(\d+(\.\d+)?)/);
-                                    return match ? parseFloat(match[0]) : 0;
-                                  };
-                                  const currentVol = parseVolume(currentLiterStr);
-
-                                  // If we are editing the 1L price (approx volume 1), update others
-                                  if (currentVol === 1 && newPrice > 0) {
-                                    editingProduct.liters?.forEach((lStr, i) => {
-                                      if (i !== idx) {
-                                        const vol = parseVolume(lStr);
-                                        if (vol > 0) {
-                                          // Linear calculation: BasePrice * Volume
-                                          newPrices[i] = Math.round(newPrice * vol);
-                                        }
-                                      }
-                                    });
-                                  }
-
-                                  setEditingProduct({ ...editingProduct, price_uzs: newPrices });
-                                }}
-                              />
-                            </div>
-                            <div className="flex-1">
-                              <label className="text-xs font-bold text-gray-500 mb-1 block">Stock</label>
-                              <input
-                                type="number"
-                                className="w-full border border-gray-300 p-2 rounded-lg text-sm focus:ring-2 focus:ring-fortex-primary outline-none"
-                                placeholder="∞"
-                                value={editingProduct.stock?.[idx] ?? ''}
-                                onChange={(e) => {
-                                  const newStock = [...(editingProduct.stock || [])];
-                                  if (newStock.length < (editingProduct.liters?.length || 0)) {
-                                    // Fill gaps if stock array is shorter
-                                    for (let i = newStock.length; i < (editingProduct.liters?.length || 0); i++) newStock[i] = 0;
-                                  }
-                                  newStock[idx] = Number(e.target.value);
-                                  setEditingProduct({ ...editingProduct, stock: newStock });
-                                }}
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const newLiters = editingProduct.liters?.filter((_, i) => i !== idx);
-                                const newPrices = editingProduct.price_uzs?.filter((_, i) => i !== idx);
-                                const newStock = editingProduct.stock?.filter((_, i) => i !== idx);
-                                setEditingProduct({ ...editingProduct, liters: newLiters, price_uzs: newPrices, stock: newStock });
-                              }}
-                              className="mt-6 p-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition"
-                            >
-                              <Trash size={16} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingProduct({
-                            ...editingProduct,
-                            liters: [...(editingProduct.liters || []), ''],
-                            price_uzs: [...(editingProduct.price_uzs || []), 0],
-                            stock: [...(editingProduct.stock || []), 0]
-                          });
-                        }}
-                        className="mt-4 text-sm font-bold text-fortex-primary hover:underline flex items-center"
-                      >
-                        <Plus size={16} className="mr-1" /> Yangi Variant Qo'shish
-                      </button>
-                    </div>
-
-                    {/* Image Input Section */}
-                    <div className="col-span-1 md:col-span-2">
-                      <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center">
-                        <ImageIcon size={16} className="mr-2" /> Rasm Havolasi (URL)
-                      </label>
-                      <div className="flex gap-4">
-                        <input
-                          className="flex-grow border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-fortex-primary outline-none transition"
-                          placeholder="https://example.com/image.jpg"
-                          value={editingProduct.image_url}
-                          onChange={e => setEditingProduct({ ...editingProduct, image_url: e.target.value })}
-                        />
-                        {editingProduct.image_url && (
-                          <div className="w-12 h-12 rounded-lg border overflow-hidden flex-shrink-0">
-                            <img src={editingProduct.image_url} alt="Preview" onError={handleImageError} className="w-full h-full object-cover" />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="col-span-1 md:col-span-2">
-                      <label className="block text-sm font-bold text-gray-700 mb-2">Tavsif</label>
-                      <textarea className="w-full border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-fortex-primary outline-none h-32 transition" placeholder="Mahsulot haqida to'liq ma'lumot..." value={editingProduct.description} onChange={e => setEditingProduct({ ...editingProduct, description: e.target.value })} />
-                    </div>
-
-                    <div className="col-span-1 md:col-span-2 flex justify-end space-x-4 pt-4 border-t border-gray-100">
-                      <button type="button" onClick={() => setEditingProduct(null)} className="px-6 py-3 rounded-xl font-bold text-gray-600 hover:bg-gray-100 transition">Bekor qilish</button>
-                      <button type="submit" className="px-6 py-3 bg-fortex-primary text-white rounded-xl font-bold hover:bg-blue-600 transition shadow-lg shadow-blue-500/30">Saqlash</button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-4">
-              {products.map((p, idx) => (
-                <div key={p.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between hover:shadow-lg hover:-translate-y-1 transition-all duration-300 animate-fade-in-up" style={{ animationDelay: `${idx * 0.05}s` }}>
-                  <div className="flex items-center space-x-6">
-                    <div className="w-20 h-20 rounded-xl border border-gray-100 overflow-hidden bg-gray-50 p-2 flex-shrink-0">
-                      <img src={p.image_url} alt="" onError={handleImageError} className="w-full h-full object-contain mix-blend-multiply" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-bold text-blue-500 bg-blue-50 px-2 py-0.5 rounded-full uppercase tracking-wide">{p.category}</span>
-                        {p.tags.includes("New") && <span className="text-[10px] font-bold text-white bg-green-500 px-2 py-0.5 rounded-full">NEW</span>}
-                      </div>
-                      <h3 className="font-bold text-slate-800 text-lg">{p.name}</h3>
-                      <div className="text-gray-400 text-sm mt-1">{p.liters.join(', ')}</div>
-                      <div className="text-xs font-bold text-emerald-600 mt-1 bg-emerald-50 inline-block px-2 py-0.5 rounded">
-                        Stock: {p.stock ? p.stock.join(', ') : 'Cheksiz'}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-8">
-                    <div className="text-right hidden md:block">
-                      <p className="text-xs text-gray-400 font-bold uppercase">Boshlang'ich Narx</p>
-                      <p className="text-xl font-black text-fortex-primary">{p.price_uzs[0]?.toLocaleString()} <span className="text-xs text-gray-400 font-normal">UZS</span></p>
-                    </div>
-                    <div className="flex space-x-2">
-                      <button onClick={() => setEditingProduct(p)} className="p-3 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition shadow-sm hover:shadow-md"><Edit size={18} /></button>
-                      <button onClick={() => handleDeleteProduct(p.id)} className="p-3 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition shadow-sm hover:shadow-md"><Trash size={18} /></button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Orders Tab */}
-        {activeTab === 'orders' && (
-          <div className="animate-fade-in max-w-7xl mx-auto">
-            <h2 className="text-3xl font-black text-slate-800 mb-8">Buyurtmalar</h2>
-            <div className="space-y-6">
-              {orders.length === 0 && (
-                <div className="bg-white p-20 text-center rounded-3xl border border-dashed border-gray-300">
-                  <ShoppingBag className="mx-auto text-gray-300 mb-6" size={64} />
-                  <h3 className="text-xl font-bold text-gray-400">Hozircha buyurtmalar mavjud emas</h3>
-                </div>
-              )}
-              {orders.slice().reverse().map((order, idx) => (
-                <div key={order.id} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-lg transition duration-300 animate-fade-in-up" style={{ animationDelay: `${idx * 0.05}s` }}>
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 border-b border-gray-50 pb-4">
-                    <div>
-                      <div className="flex items-center gap-3 mb-1">
-                        <h3 className="font-black text-xl text-slate-800">{order.customerName}</h3>
-                        <span className="text-xs bg-gray-100 text-gray-500 px-2 py-1 rounded-lg font-mono font-bold">{order.id}</span>
-                      </div>
-                      <div className="flex items-center text-sm text-gray-500 font-medium gap-4">
-                        <span>{order.phone}</span>
-                        <span>•</span>
-                        <span>{new Date(order.date).toLocaleString()}</span>
-                      </div>
-                    </div>
-                    <div className="mt-4 md:mt-0 flex flex-col items-end">
-                      <p className="font-black text-2xl text-fortex-primary">{order.totalAmount.toLocaleString()} <span className="text-sm text-gray-400 font-normal">UZS</span></p>
-                      <div className="mt-2 relative">
-                        <select
-                          value={order.status}
-                          onChange={(e) => {
-                            updateOrderStatus(order.id, e.target.value as any);
-                            setOrders(getOrders());
-                          }}
-                          className={`appearance-none text-sm font-bold px-4 py-2 pr-8 rounded-lg border-2 cursor-pointer transition outline-none shadow-sm ${order.status === 'Pending' ? 'text-yellow-700 bg-yellow-50 border-yellow-200' :
-                            order.status === 'Accepted' ? 'text-blue-700 bg-blue-50 border-blue-200' :
-                              order.status === 'Ready' ? 'text-green-700 bg-green-50 border-green-200' : 'text-red-700 bg-red-50 border-red-200'
-                            }`}
-                        >
-                          <option value="Pending">Kutilmoqda</option>
-                          <option value="Accepted">Qabul qilindi</option>
-                          <option value="Ready">Tayyor</option>
-                          <option value="Cancelled">Bekor qilindi</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="bg-slate-50 p-5 rounded-xl border border-slate-100">
-                    {order.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center py-2 border-b border-gray-200 last:border-0 text-sm">
-                        <div className="flex items-center">
-                          <span className="font-bold text-slate-400 mr-3 w-4">{idx + 1}.</span>
-                          <img src={item.product.image_url} onError={handleImageError} className="w-8 h-8 object-contain mr-3 bg-white rounded border border-gray-200" alt="" />
-                          <span className="font-bold text-slate-700">{item.product.name}</span>
-                          <span className="text-gray-300 mx-2">|</span>
-                          <span className="bg-white border px-2 py-0.5 rounded text-xs text-gray-600 font-medium">{item.selectedLiter}</span>
-                          <span className="text-gray-400 mx-2 text-xs">x</span>
-                          <span className="font-bold bg-slate-200 px-2 rounded-full text-xs">{item.quantity}</span>
-                        </div>
-                        <span className="font-bold text-slate-600">{(item.selectedPrice * item.quantity).toLocaleString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4 flex justify-between items-center text-sm px-1">
-                    <span className="text-gray-500 font-medium flex items-center">
-                      To'lov turi:
-                      <span className={`ml-2 font-bold px-2 py-0.5 rounded ${order.paymentMethod === 'card' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}`}>
-                        {order.paymentMethod === 'card' ? 'Karta orqali' : 'Naqd pul'}
-                      </span>
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
+        <form onSubmit={submit}>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Kirish kodi"
+            className={`w-full bg-white/5 border text-white p-4 rounded-2xl mb-2 text-center text-2xl tracking-[1em] outline-none transition placeholder-white/25 placeholder:tracking-normal placeholder:text-base ${error ? 'border-red-400/80 shadow-[0_0_0_4px_rgba(239,68,68,0.2)]' : 'border-white/10 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2),0_0_30px_rgba(59,130,246,0.3)]'}`}
+            autoFocus
+          />
+          <p className={`text-center text-xs text-red-300 h-5 transition-opacity ${error ? 'opacity-100' : 'opacity-0'}`}>Noto'g'ri kod</p>
+          <button className="btn-glow w-full py-4 rounded-2xl font-bold mt-2">Tizimga Kirish</button>
+        </form>
+        <Link to="/" className="mt-6 flex items-center justify-center gap-1.5 text-sm text-white/50 hover:text-white transition"><Home size={14} /> Saytga qaytish</Link>
       </div>
     </div>
+  );
+};
+
+/* ================= Panel ================= */
+const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
+  const [tab, setTab] = useState<Tab>('dashboard');
+  const [products, setProducts] = useState<Product[]>(() => getProducts());
+  const [orders, setOrders] = useState<Order[]>(() => getOrders());
+  const [editing, setEditing] = useState<{ product: Product; isNew: boolean } | null>(null);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const [lastSync, setLastSync] = useState(new Date());
+  const [pulse, setPulse] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+  const { push } = useToast();
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+
+  /* ---------- Real-time obuna ---------- */
+  useEffect(() => subscribeStore(change => {
+    if (change.kind === 'products') setProducts(getProducts());
+    if (change.kind === 'orders') {
+      const next = getOrders();
+      setOrders(next);
+      if (change.reason === 'new-order' && change.orderId) {
+        const o = next.find(x => x.id === change.orderId);
+        setFreshIds(s => new Set(s).add(change.orderId!));
+        push({
+          kind: 'success',
+          title: '🛒 Yangi buyurtma!',
+          desc: o ? `${o.customerName} · ${fmtUZS(o.totalAmount)}` : undefined,
+          action: tabRef.current !== 'orders' ? { label: "Ko'rish", onClick: () => setTab('orders') } : undefined,
+        });
+      }
+    }
+    setLastSync(new Date());
+    setPulse(p => p + 1);
+  }), [push]);
+
+  // Brauzer sarlavhasida kutilayotgan buyurtmalar soni
+  const pending = orders.filter(o => o.status === 'Pending').length;
+  useEffect(() => {
+    const prev = document.title;
+    document.title = pending ? `(${pending}) Admin · Fortex` : 'Admin · Fortex';
+    return () => { document.title = prev; };
+  }, [pending]);
+
+  /* ---------- Mahsulot amallari ---------- */
+  const openNew = () => setEditing({ product: blankProduct(), isNew: true });
+  const openEdit = useCallback((p: Product) => setEditing({ product: JSON.parse(JSON.stringify(p)), isNew: false }), []);
+  const duplicate = (p: Product) => {
+    const copy: Product = { ...JSON.parse(JSON.stringify(p)), id: '', name: `${p.name} (nusxa)`, sales: 0 };
+    setEditing({ product: copy, isNew: true });
+  };
+
+  const handleSave = (p: Product) => {
+    const isNew = !p.id;
+    const toSave = { ...p, id: p.id || `prod_${Date.now()}` };
+    saveProduct(toSave);
+    setEditing(null);
+    push({ kind: 'success', title: isNew ? "Mahsulot qo'shildi" : 'O\'zgarishlar saqlandi', desc: toSave.name });
+  };
+
+  const handleDelete = (ids: string[]) => {
+    const before = getProducts();
+    deleteProducts(ids);
+    const names = before.filter(p => ids.includes(p.id)).map(p => p.name);
+    push({
+      kind: 'warning',
+      title: ids.length > 1 ? `${ids.length} ta mahsulot o'chirildi` : "Mahsulot o'chirildi",
+      desc: names.slice(0, 2).join(', ') + (names.length > 2 ? '…' : ''),
+      action: { label: 'Bekor qilish', onClick: () => { saveProducts(before); push({ kind: 'info', title: 'Qayta tiklandi' }); } },
+    });
+  };
+
+  const handleQuickStock = (p: Product, index: number, delta: number) => {
+    const stock = p.liters.map((_, i) => p.stock?.[i] ?? 0);
+    stock[index] = Math.max(0, stock[index] + delta);
+    saveProduct({ ...p, stock });
+  };
+
+  const handleStatus = (id: string, status: Order['status']) => {
+    updateOrderStatus(id, status);
+    setFreshIds(s => { const n = new Set(s); n.delete(id); return n; });
+  };
+
+  /* ---------- Hisobot (PDF) ---------- */
+  const exportPDF = () => {
+    const doc = new jsPDF();
+    const paid = orders.filter(o => o.status !== 'Cancelled');
+    const revenue = paid.reduce((s, o) => s + o.totalAmount, 0);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.text('FORTEX.UZ', 105, 20, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(14); doc.text('Statistika hisoboti', 105, 29, { align: 'center' });
+    doc.setLineWidth(0.4); doc.line(20, 34, 190, 34);
+    doc.setFontSize(10); doc.text(`Sana: ${new Date().toLocaleString('ru-RU')}`, 20, 42);
+
+    let y = 56;
+    const line = (a: string, b: string) => { doc.text(a, 25, y); doc.text(b, 190, y, { align: 'right' }); y += 8; };
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text("Umumiy ko'rsatkichlar", 20, y); y += 9;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    line('Jami buyurtmalar', `${orders.length} ta`);
+    line('Tushum (bekor qilinganlarsiz)', `${fmt(revenue)} UZS`);
+    line("O'rtacha chek", `${fmt(paid.length ? revenue / paid.length : 0)} UZS`);
+    line('Mahsulotlar soni', `${products.length} ta`);
+
+    y += 6; doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Buyurtma holatlari', 20, y); y += 9;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    STATUS_ORDER.forEach(s => line(STATUS_META[s].label, `${orders.filter(o => o.status === s).length} ta`));
+
+    y += 6; doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text("Eng ko'p sotilgan mahsulotlar", 20, y); y += 9;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 10).forEach((p, i) => line(`${i + 1}. ${p.name}`, `${p.sales || 0} dona`));
+
+    y += 10; doc.line(20, y, 190, y); y += 12;
+    doc.setFontSize(10); doc.text('Administrator imzosi: _________________', 20, y);
+    doc.save(`fortex-hisobot-${new Date().toISOString().slice(0, 10)}.pdf`);
+    push({ kind: 'success', title: 'Hisobot yuklab olindi' });
+  };
+
+  const nav: { id: Tab; label: string; icon: React.ElementType; badge?: number }[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'products', label: 'Mahsulotlar', icon: Package, badge: products.length },
+    { id: 'orders', label: 'Buyurtmalar', icon: ShoppingBag, badge: pending || undefined },
+  ];
+  const titles: Record<Tab, { title: string; sub: string }> = {
+    dashboard: { title: 'Umumiy statistika', sub: 'Savdo, buyurtmalar va ombor holati' },
+    products: { title: 'Mahsulotlar', sub: `${products.length} ta mahsulot · qo'shish, tahrirlash, ombor` },
+    orders: { title: 'Buyurtmalar', sub: `${orders.length} ta buyurtma · ${pending} ta kutilmoqda` },
+  };
+
+  const syncTime = useMemo(() => lastSync.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), [lastSync]);
+
+  return (
+    <div className="relative min-h-screen text-slate-900 dark:text-slate-100">
+      {/* Fon */}
+      <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
+
+      {/* Sidebar (desktop) */}
+      <aside className="hidden md:flex fixed inset-y-0 left-0 z-30 w-64 lg:w-72 p-3">
+        <div className="relative flex flex-col w-full rounded-[28px] overflow-hidden bg-slate-950/85 border border-white/10 text-white shadow-[0_20px_60px_-15px_rgba(15,23,42,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+          <div className="pointer-events-none absolute -top-20 -left-20 w-64 h-64 bg-blue-600/30 rounded-full blur-[80px]"></div>
+          <div className="relative p-6 pb-5 flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_20px_rgba(59,130,246,0.6)]"><Droplets size={17} /></span>
+            <div>
+              <span className="text-xl font-black italic tracking-tighter">FORTEX<span className="text-shimmer">.UZ</span></span>
+              <p className="text-[10px] text-white/40 uppercase tracking-[0.2em] -mt-0.5">Boshqaruv paneli</p>
+            </div>
+          </div>
+          <nav className="relative flex-1 px-3 space-y-1">
+            <p className="px-3 text-[10px] font-bold text-white/35 uppercase tracking-[0.2em] mb-2 mt-2">Menyu</p>
+            {nav.map(n => {
+              const Icon = n.icon; const on = tab === n.id;
+              return (
+                <button key={n.id} onClick={() => setTab(n.id)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-300 ${on ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(59,130,246,0.5),inset_0_1px_0_rgba(255,255,255,0.3)]' : 'text-white/60 hover:bg-white/5 hover:text-white'}`}>
+                  <Icon size={18} /> <span className="flex-1 text-left">{n.label}</span>
+                  {n.badge !== undefined && <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${on ? 'bg-white/20' : n.id === 'orders' ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10'}`}>{n.badge}</span>}
+                </button>
+              );
+            })}
+            <p className="px-3 text-[10px] font-bold text-white/35 uppercase tracking-[0.2em] mb-2 pt-6">Sayt</p>
+            <Link to="/" className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-semibold text-white/60 hover:bg-white/5 hover:text-white transition"><Home size={18} /> Bosh sahifa</Link>
+            <Link to="/products" className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-semibold text-white/60 hover:bg-white/5 hover:text-white transition"><ExternalLink size={18} /> Katalog</Link>
+          </nav>
+          <div className="relative p-3">
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 mb-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                <span className="relative flex h-2.5 w-2.5"><span key={pulse} className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span></span>
+                Jonli rejim
+              </div>
+              <p className="text-[11px] text-white/40 mt-1">Yangilandi: {syncTime}</p>
+            </div>
+            <button onClick={onLogout} className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-semibold text-white/60 hover:text-red-300 hover:bg-red-500/10 transition"><LogOut size={18} /> Chiqish</button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Asosiy qism */}
+      <div className="relative z-10 md:pl-64 lg:pl-72">
+        {/* Yuqori panel */}
+        <header className="sticky top-0 z-20 px-3 sm:px-6 pt-3">
+          <div className="glass rounded-[24px] px-4 sm:px-5 py-3 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white truncate">{titles[tab].title}</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{titles[tab].sub}</p>
+            </div>
+            <span className="md:hidden flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="relative flex h-2 w-2"><span key={pulse} className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>Jonli
+            </span>
+            {tab === 'dashboard' && (
+              <>
+                <button onClick={exportPDF} className="btn-glass hidden sm:flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white"><FileText size={16} />PDF hisobot</button>
+                <button onClick={() => setConfirmReset(true)} className="hidden sm:flex items-center gap-1.5 px-3 py-2.5 rounded-full text-sm font-bold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition" title="Statistikani tozalash"><RefreshCw size={16} /><span className="hidden xl:inline">Tozalash</span></button>
+              </>
+            )}
+            <button onClick={toggleTheme} className="btn-glass w-10 h-10 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-200" aria-label="Mavzu">
+              <span key={theme} className="animate-scale-in">{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</span>
+            </button>
+            <button onClick={onLogout} className="md:hidden btn-glass w-10 h-10 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-200" aria-label="Chiqish"><LogOut size={16} /></button>
+          </div>
+        </header>
+
+        <main key={tab} className="px-3 sm:px-6 pt-6 pb-28 md:pb-10 max-w-[1500px] page-enter">
+          {tab === 'dashboard' && (
+            <>
+              <div className="sm:hidden flex gap-2 mb-4">
+                <button onClick={exportPDF} className="btn-glass flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white"><FileText size={15} />PDF</button>
+                <button onClick={() => setConfirmReset(true)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-sm font-bold text-red-600 bg-red-500/10"><RefreshCw size={15} />Tozalash</button>
+              </div>
+              <Dashboard orders={orders} products={products} onGoOrders={() => setTab('orders')} onEditProduct={openEdit} />
+            </>
+          )}
+          {tab === 'products' && (
+            <ProductsManager products={products} onNew={openNew} onEdit={openEdit} onDuplicate={duplicate} onDelete={handleDelete} onQuickStock={handleQuickStock} />
+          )}
+          {tab === 'orders' && <OrdersManager orders={orders} freshIds={freshIds} onStatus={handleStatus} />}
+        </main>
+      </div>
+
+      {/* Mobil pastki menyu */}
+      <nav className="md:hidden fixed bottom-3 inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-3 p-1.5" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+        {nav.map(n => {
+          const Icon = n.icon; const on = tab === n.id;
+          return (
+            <button key={n.id} onClick={() => setTab(n.id)} className={`relative flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[11px] font-bold transition ${on ? 'text-white bg-white/10' : 'text-white/50'}`}>
+              <Icon size={20} className={on ? 'drop-shadow-[0_0_8px_rgba(96,165,250,0.9)]' : ''} />
+              {n.label}
+              {n.id === 'orders' && pending > 0 && <span className="absolute top-1 right-[28%] h-4 min-w-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[10px] flex items-center justify-center">{pending}</span>}
+            </button>
+          );
+        })}
+      </nav>
+
+      <ProductEditor product={editing?.product ?? null} isNew={!!editing?.isNew} onClose={() => setEditing(null)} onSave={handleSave} />
+
+      <ConfirmDialog
+        open={confirmReset}
+        danger
+        title="Statistika tozalansinmi?"
+        desc="Barcha buyurtmalar tarixi va sotuv hisoblagichlari o'chiriladi. Buni qaytarib bo'lmaydi."
+        confirmLabel="Ha, tozalash"
+        onConfirm={() => { resetStatistics(); push({ kind: 'info', title: 'Statistika tozalandi' }); }}
+        onClose={() => setConfirmReset(false)}
+      />
+    </div>
+  );
+};
+
+const Admin: React.FC = () => {
+  const [auth, setAuth] = useState(() => sessionStorage.getItem(AUTH_KEY) === '1');
+  const logout = () => { sessionStorage.removeItem(AUTH_KEY); setAuth(false); };
+  return (
+    <ToastProvider>
+      {auth ? <Panel onLogout={logout} /> : <Login onOk={() => setAuth(true)} />}
+    </ToastProvider>
   );
 };
 
