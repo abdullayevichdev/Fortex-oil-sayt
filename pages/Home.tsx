@@ -74,18 +74,18 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
     <div className="transition-colors duration-300">
       {/* Hero Section */}
       <div className="relative h-screen min-h-[600px] flex items-center overflow-hidden bg-fortex-dark text-white">
-        {/* Background photo — HD (WebP + JPG zaxira), parallax qatlam ichida */}
+        {/* Background photo — moy almashtirish (Unsplash litsenziyasi, WebP + JPG zaxira), parallax qatlam ichida */}
         <div ref={parallaxRef} className="absolute -inset-[4%] z-0 will-change-transform">
           <div className="hero-kenburns absolute inset-0">
             <picture>
-              <source srcSet="/fortex-store-hd.webp" type="image/webp" />
+              <source srcSet="/hero-oil-change.webp" type="image/webp" />
               <img
-                src="/fortex-store-hd.jpg"
-                alt="Fortex"
+                src="/hero-oil-change.jpg"
+                alt="Fortex — avtomobilga moy almashtirish"
                 fetchPriority="high"
                 decoding="async"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                className="absolute inset-0 w-full h-full object-cover z-0 animate-scale-in"
+                className="absolute inset-0 w-full h-full object-cover object-[72%_50%] z-0 animate-scale-in"
                 style={{ animationDuration: '12s' }}
               />
             </picture>
