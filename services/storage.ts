@@ -4,13 +4,68 @@ import { initialProducts as defaultProducts } from '../data';
 const PRODUCTS_KEY = 'fortex_products_v5';
 const ORDERS_KEY = 'fortex_orders';
 
+/* =========================================================
+   Real-time: har bir yozuvdan keyin xabar tarqatiladi.
+   - Shu tabdagi tinglovchilar: CustomEvent
+   - Boshqa tablar / oynalar: BroadcastChannel + 'storage' hodisasi
+   Eslatma: bu faqat bitta brauzer ichida ishlaydi. Boshqa qurilmalar
+   o'rtasida real-time uchun server (masalan, Supabase) kerak.
+   ========================================================= */
+export type StoreChange = { kind: 'products' | 'orders'; reason?: 'new-order' | 'update' | 'delete' | 'reset'; orderId?: string };
+
+const EVENT = 'fortex:store';
+const channel: BroadcastChannel | null =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('fortex-store') : null;
+
+const emit = (change: StoreChange) => {
+  window.dispatchEvent(new CustomEvent<StoreChange>(EVENT, { detail: change }));
+  try { channel?.postMessage(change); } catch { /* e'tiborsiz */ }
+};
+
+/** O'zgarishlarga obuna bo'lish. Qaytgan funksiya obunani bekor qiladi. */
+export const subscribeStore = (cb: (change: StoreChange) => void) => {
+  const onLocal = (e: Event) => cb((e as CustomEvent<StoreChange>).detail);
+  const onChannel = (e: MessageEvent<StoreChange>) => cb(e.data);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PRODUCTS_KEY) cb({ kind: 'products', reason: 'update' });
+    if (e.key === ORDERS_KEY) cb({ kind: 'orders', reason: 'update' });
+  };
+  window.addEventListener(EVENT, onLocal);
+  channel?.addEventListener('message', onChannel);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(EVENT, onLocal);
+    channel?.removeEventListener('message', onChannel);
+    window.removeEventListener('storage', onStorage);
+  };
+};
+
+const read = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const writeProducts = (products: Product[], reason: StoreChange['reason'] = 'update') => {
+  localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  emit({ kind: 'products', reason });
+};
+
+const writeOrders = (orders: Order[], change: Omit<StoreChange, 'kind'> = { reason: 'update' }) => {
+  localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+  emit({ kind: 'orders', ...change });
+};
+
 export const getProducts = (): Product[] => {
-  const stored = localStorage.getItem(PRODUCTS_KEY);
+  const stored = read<Product[] | null>(PRODUCTS_KEY, null);
   if (!stored) {
     localStorage.setItem(PRODUCTS_KEY, JSON.stringify(defaultProducts));
     return defaultProducts;
   }
-  return JSON.parse(stored);
+  return stored;
 };
 
 export const saveProduct = (product: Product) => {
@@ -19,36 +74,36 @@ export const saveProduct = (product: Product) => {
   if (index >= 0) {
     products[index] = product;
   } else {
-    products.push(product);
+    products.unshift(product);
   }
-  localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  writeProducts(products);
 };
+
+/** Butun ro'yxatni saqlash (ommaviy o'chirish, bekor qilish va h.k.) */
+export const saveProducts = (products: Product[]) => writeProducts(products);
 
 export const deleteProduct = (id: string) => {
-  const products = getProducts().filter(p => p.id !== id);
-  localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  writeProducts(getProducts().filter(p => p.id !== id), 'delete');
 };
 
-export const getOrders = (): Order[] => {
-  const stored = localStorage.getItem(ORDERS_KEY);
-  return stored ? JSON.parse(stored) : [];
+export const deleteProducts = (ids: string[]) => {
+  const set = new Set(ids);
+  writeProducts(getProducts().filter(p => !set.has(p.id)), 'delete');
 };
+
+export const getOrders = (): Order[] => read<Order[]>(ORDERS_KEY, []);
 
 export const saveOrder = (order: Order) => {
   const orders = getOrders();
   orders.push(order);
-  localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
 
-  // Update sales stats and DECREMENT STOCK
+  // Sotuvlar statistikasi va ombordagi qoldiqni kamaytirish
   const products = getProducts();
   order.items.forEach(item => {
     const prodIndex = products.findIndex(p => p.id === item.product.id);
     if (prodIndex >= 0) {
       const prod = products[prodIndex];
-      // Update sales
       prod.sales = (prod.sales || 0) + item.quantity;
-
-      // Decrement stock if it exists
       if (prod.stock) {
         const literIndex = prod.liters.indexOf(item.selectedLiter);
         if (literIndex >= 0 && prod.stock[literIndex] !== undefined) {
@@ -59,6 +114,8 @@ export const saveOrder = (order: Order) => {
     }
   });
   localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  writeOrders(orders, { reason: 'new-order', orderId: order.id });
+  emit({ kind: 'products', reason: 'update' });
 };
 
 export const updateOrderStatus = (id: string, status: Order['status']) => {
@@ -66,12 +123,14 @@ export const updateOrderStatus = (id: string, status: Order['status']) => {
   const order = orders.find(o => o.id === id);
   if (order) {
     order.status = status;
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+    writeOrders(orders, { reason: 'update', orderId: id });
   }
-}
+};
 
 export const resetStatistics = () => {
   localStorage.setItem(ORDERS_KEY, '[]');
   const products = getProducts().map(p => ({ ...p, sales: 0 }));
   localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
+  emit({ kind: 'orders', reason: 'reset' });
+  emit({ kind: 'products', reason: 'reset' });
 };

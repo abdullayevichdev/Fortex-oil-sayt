@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Product, CartItem } from './types';
-import { getProducts } from './services/storage';
+import { getProducts, subscribeStore } from './services/storage';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -27,6 +27,11 @@ const Layout: React.FC = () => {
     // Load cart from session storage if exists
     const savedCart = sessionStorage.getItem('cart');
     if (savedCart) setCart(JSON.parse(savedCart));
+
+    // Real-time: admin panelda mahsulot o'zgarsa, do'kon darhol yangilanadi
+    return subscribeStore(change => {
+      if (change.kind === 'products') setProducts(getProducts());
+    });
   }, []);
 
   const addToCart = (product: Product, selectedLiter?: string) => {

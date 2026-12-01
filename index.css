@@ -498,3 +498,15 @@ select.field option { color: #0b1220; background: #fff; }
   80% { opacity: 0.5; }
   100% { transform: translate3d(var(--drift, 20px), -105vh, 0); opacity: 0; }
 }
+
+/* ---------- Admin panel ---------- */
+@keyframes drawerIn {
+  from { transform: translateX(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px); }
+  40%, 60% { transform: translateX(8px); }
+}

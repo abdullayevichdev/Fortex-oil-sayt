@@ -91,6 +91,9 @@ export const translations = {
 
         // Services
         serv_title: "Avtomobil Xizmatlari",
+        serv_badge_masters: "Tajribali ustalar",
+        serv_badge_fast: "30 daqiqada tayyor",
+        serv_badge_original: "Faqat original moylar",
         serv_subtitle: "Professional xizmat ko'rsatish markazi",
         serv_desc: "Bizning servis markazimizda malakali ustalar sizning avtomobilingizga sifatli xizmat ko'rsatishadi.",
         serv_oil_change: "Moy Almashtirish",
@@ -271,6 +274,9 @@ export const translations = {
 
         // Services
         serv_title: "Автосервис",
+        serv_badge_masters: "Опытные мастера",
+        serv_badge_fast: "Готово за 30 минут",
+        serv_badge_original: "Только оригинальные масла",
         serv_subtitle: "Профессиональный сервис центр",
         serv_desc: "В нашем сервисном центре квалифицированные мастера качественно обслужат ваш автомобиль.",
         serv_oil_change: "Замена Масла",
