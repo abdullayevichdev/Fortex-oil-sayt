@@ -5,6 +5,7 @@ import { Product, CATEGORIES } from '../../types';
 import ProductCard from '../../components/ProductCard';
 import { handleImageError, imgSrc, normalizeLiter } from '../../utils/image';
 import { uploadProductImage, backendName } from '../../services/api';
+import { fitsOf, withFits } from '../../utils/fits';
 import { ConfirmDialog } from './ui';
 
 interface Props {
@@ -195,6 +196,19 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
                     })}
                   </div>
                 </div>
+              </div>
+
+              {/* Mos avtomobillar — do'konda ko'rsatiladi, "Moy tanlash" mos filtrni shu bo'yicha topadi */}
+              <div>
+                <label className={label}>Mos avtomobillar (vergul bilan)</label>
+                <input
+                  className="field px-4 py-3 text-sm"
+                  placeholder="Masalan: Damas, Tico, Matiz"
+                  defaultValue={fitsOf(form).join(', ')}
+                  key={form.id || 'new'}
+                  onChange={e => set({ tags: withFits(form.tags, e.target.value.split(',')) })}
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Filtr va ehtiyot qismlar uchun. "Jiguli" yozilsa VAZ 2101–2107 ham mos deb hisoblanadi.</p>
               </div>
 
               {/* Rasm: qurilmadan yuklash yoki havola */}

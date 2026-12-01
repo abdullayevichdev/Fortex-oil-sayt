@@ -42,7 +42,7 @@ end $$;
 create table if not exists public.products (
   id          text primary key default ('prod_' || replace(gen_random_uuid()::text, '-', '')),
   name        text not null check (length(btrim(name)) between 1 and 200),
-  category    text not null check (category in ('Motor Oil', 'Transmission Oil', 'ATF', 'Hydraulic Oil', 'Antifreeze')),
+  category    text not null check (category in ('Motor Oil', 'Transmission Oil', 'ATF', 'Hydraulic Oil', 'Antifreeze', 'Oil Filter')),
   liters      text[] not null check (cardinality(liters) between 1 and 20),
   price_uzs   bigint[] not null,
   stock       integer[],                       -- null = ombor kuzatilmaydi (cheksiz)

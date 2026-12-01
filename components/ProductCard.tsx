@@ -1,7 +1,8 @@
 import React from 'react';
 import { Product } from '../types';
-import { ShoppingCart, Eye, Tag, Star } from 'lucide-react';
+import { ShoppingCart, Eye, Tag, Star, Car } from 'lucide-react';
 import { isSoldOut, LOW_STOCK_LIMIT } from '../utils/stock';
+import { fitsOf } from '../utils/fits';
 import { handleImageError, imgSrc } from '../utils/image';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -57,6 +58,14 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
         <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-lg mb-2 sm:mb-3 line-clamp-2 leading-tight tracking-tight cursor-pointer" onClick={() => onViewDetails(product)}>
           {product.name}
         </h3>
+
+        {/* Mos avtomobillar (filtrlar uchun) */}
+        {fitsOf(product).length > 0 && (
+          <p className="-mt-1 mb-2 flex items-start gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300" title={t('fits_label')}>
+            <Car size={13} className="shrink-0 mt-px text-blue-500" />
+            <span className="line-clamp-2">{fitsOf(product).join(' · ')}</span>
+          </p>
+        )}
 
         {/* Haqiqiy reyting (izohlardan) va ombor holati */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 mb-2 sm:mb-3 text-[11px] sm:text-xs">
