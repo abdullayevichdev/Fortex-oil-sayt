@@ -74,8 +74,10 @@ Bu ikkalasi **ochiq** ma'lumot, saytning kodida turishi xavfsiz. Ma'lumotlarni R
 
 ```
 VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJ...
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
+
+(Eski nom `VITE_SUPABASE_ANON_KEY` ham ishlaydi.)
 
 **Hostingda** (Vercel / Netlify va h.k.): Settings → **Environment Variables** ga shu ikkisini qo'shing va saytni qayta deploy qiling.
 
