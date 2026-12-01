@@ -14,7 +14,7 @@ export interface Product {
   };
   reviews?: Review[];
   rating?: number;
-  telegram_bot: {
+  telegram_bot?: {
     buy_button: boolean;
     status_sequence: string[];
     admin_notification: boolean;

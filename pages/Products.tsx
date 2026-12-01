@@ -4,12 +4,13 @@ import ProductCard from '../components/ProductCard';
 import Modal from '../components/Modal';
 import { Search, Filter, Layers, Check, ChevronDown, SlidersHorizontal, X, Star, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
-import { sendReviewToTelegram } from '../services/telegram';
+import { fetchReviews, createReview } from '../services/api';
 import { handleImageError, imgSrc } from '../utils/image';
 
 interface ProductsProps {
   products: Product[];
   addToCart: (product: Product, liter?: string) => void;
+  loading?: boolean;
 }
 
 
@@ -40,7 +41,7 @@ const getBrand = (name: string): string => {
   return name.split(' ')[0];
 };
 
-const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
+const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = false }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -99,29 +100,21 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
     return Array.from(viscosities).sort();
   }, [products]);
 
+  const avgRating = (list: { rating: number }[]) => (list.length ? list.reduce((a, r) => a + r.rating, 0) / list.length : 0);
+
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProduct) return;
     setIsReviewSubmitting(true);
 
-    const newReview = {
-      id: `rev_${Date.now()}`,
-      userId: 'guest',
-      userName: reviewForm.name,
-      rating: reviewForm.rating,
-      comment: reviewForm.comment,
-      date: new Date().toISOString()
-    };
-
     try {
-      await sendReviewToTelegram(newReview, selectedProduct.name);
-
-      const updatedProduct = {
-        ...selectedProduct,
-        reviews: [newReview, ...(selectedProduct.reviews || [])],
-        rating: ((selectedProduct.rating || 5) * (selectedProduct.reviews?.length || 0) + reviewForm.rating) / ((selectedProduct.reviews?.length || 0) + 1)
-      };
-      setSelectedProduct(updatedProduct);
+      const newReview = await createReview(selectedProduct.id, selectedProduct.name, {
+        userName: reviewForm.name.trim(),
+        rating: reviewForm.rating,
+        comment: reviewForm.comment.trim(),
+      });
+      const reviews = [newReview, ...(selectedProduct.reviews || [])];
+      setSelectedProduct({ ...selectedProduct, reviews, rating: avgRating(reviews) });
       alert(t('review_thanks'));
       setReviewForm({ name: '', rating: 5, comment: '' });
     } catch (e: any) {
@@ -179,6 +172,10 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
   const handleOpenProduct = (product: Product) => {
     setSelectedProduct(product);
     setSelectedLiterForModal(product.liters[0]);
+    // Izohlarni bazadan yuklash (lokal rejimda bo'sh ro'yxat)
+    fetchReviews(product.id)
+      .then(reviews => setSelectedProduct(prev => (prev && prev.id === product.id ? { ...prev, reviews, rating: avgRating(reviews) } : prev)))
+      .catch(err => console.error("Izohlarni yuklab bo'lmadi:", err));
   };
 
   const getCurrentPrice = () => {
@@ -362,6 +359,21 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
               </div>
             </div>
 
+            {loading && (
+              <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6" aria-busy="true" aria-label="Yuklanmoqda">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="glass rounded-[22px] sm:rounded-[28px] p-2 animate-pulse">
+                    <div className="h-36 sm:h-56 rounded-[18px] sm:rounded-[22px] bg-slate-900/5 dark:bg-white/5" />
+                    <div className="p-3 sm:p-4 space-y-3">
+                      <div className="h-3 w-1/3 rounded-full bg-slate-900/10 dark:bg-white/10" />
+                      <div className="h-4 w-4/5 rounded-full bg-slate-900/10 dark:bg-white/10" />
+                      <div className="h-6 w-1/2 rounded-full bg-slate-900/10 dark:bg-white/10" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6">
               {filteredProducts.map((product, index) => (
                 <div key={product.id} className="reveal" style={{ ['--d' as any]: `${(index % 3) * 0.07}s` }}>
@@ -374,7 +386,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart }) => {
               ))}
             </div>
 
-            {filteredProducts.length === 0 && (
+            {!loading && filteredProducts.length === 0 && (
               <div className="glass text-center py-20 px-6 rounded-[32px] animate-scale-in">
                 <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 bg-blue-500/10 border border-blue-500/20 shadow-[0_0_40px_rgba(59,130,246,0.25)]">
                   <Search size={32} className="text-blue-500" />

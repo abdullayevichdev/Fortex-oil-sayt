@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Calendar, Clock, Car, User, Phone, CheckCircle, ShieldCheck, Zap, Loader2 } from 'lucide-react';
-import { sendBookingToTelegram } from '../services/telegram';
+import { createBooking } from '../services/api';
 
 interface BookingForm {
     name: string;
@@ -59,12 +59,12 @@ const ServicesSection: React.FC = () => {
         e.preventDefault();
         setIsSubmitting(true);
         try {
-            await sendBookingToTelegram(formData);
+            await createBooking(formData);
             setIsSuccess(true);
             setFormData({ name: '', phone: '+998 ', carModel: '', serviceType: 'oil_filter_change', date: '' });
         } catch (error) {
             console.error('Booking failed:', error);
-            alert('Xatolik yuz berdi. Iltimos qaytadan urinib ko\'ring.');
+            alert(`Xatolik yuz berdi: ${(error as Error)?.message || ''}\nIltimos, qaytadan urinib ko'ring.`);
         } finally {
             setIsSubmitting(false);
         }

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
-import { LayoutDashboard, Package, ShoppingBag, LogOut, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingBag, LogOut, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink, Loader2, Mail, KeyRound, Database } from 'lucide-react';
 import { Product, Order } from '../types';
 import {
-  getProducts, saveProduct, saveProducts, deleteProducts, getOrders, updateOrderStatus, resetStatistics, subscribeStore, StorageFullError,
-} from '../services/storage';
+  getCachedProducts, fetchProducts, fetchOrders, saveProduct, restoreProducts, deleteProducts, updateOrderStatus, resetStatistics,
+  subscribe, StorageFullError, adminLoginMode, adminSignIn, adminSignOut, getAdminSession, backendName,
+} from '../services/api';
 import { useTheme } from '../contexts/ThemeContext';
 import Dashboard from './admin/Dashboard';
 import ProductsManager from './admin/ProductsManager';
@@ -14,22 +15,30 @@ import ProductEditor, { blankProduct } from './admin/ProductEditor';
 import { ToastProvider, useToast, ConfirmDialog, fmt, fmtUZS, STATUS_META, STATUS_ORDER } from './admin/ui';
 
 type Tab = 'dashboard' | 'products' | 'orders';
-const AUTH_KEY = 'fortex_admin_auth';
 
 /* ================= Kirish oynasi ================= */
 const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false);
+  const emailMode = adminLoginMode === 'email';
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD || '1980';
-    if (password === adminPassword) {
-      sessionStorage.setItem(AUTH_KEY, '1');
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await adminSignIn(email, password);
       onOk();
-    } else {
-      setError(true);
-      setTimeout(() => setError(false), 600);
+    } catch (err) {
+      setError((err as Error).message);
+      setShake(true);
+      setTimeout(() => setShake(false), 600);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -41,7 +50,7 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
         <div className="absolute top-[30%] right-[20%] w-[30%] h-[30%] bg-cyan-500/20 rounded-full blur-[100px]"></div>
       </div>
 
-      <div className={`glass-dark glow-border p-8 sm:p-10 rounded-[32px] w-full max-w-md z-10 animate-scale-in ${error ? 'animate-[shake_0.45s_ease-in-out]' : ''}`}>
+      <div className={`glass-dark glow-border p-8 sm:p-10 rounded-[32px] w-full max-w-md z-10 animate-scale-in ${shake ? 'animate-[shake_0.45s_ease-in-out]' : ''}`}>
         <span className="glow-halo"></span>
         <div className="flex justify-center mb-6">
           <div className="bg-gradient-to-br from-blue-500 to-indigo-600 p-4 rounded-2xl shadow-[0_0_40px_rgba(59,130,246,0.6),inset_0_1px_0_rgba(255,255,255,0.4)]">
@@ -49,19 +58,36 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
           </div>
         </div>
         <h2 className="text-3xl font-black text-center mb-2 text-white tracking-tight">Admin Panel</h2>
-        <p className="text-center text-white/50 mb-8 text-sm">Tizimga kirish uchun maxsus kodni kiriting</p>
+        <p className="text-center text-white/50 mb-8 text-sm">{emailMode ? "Admin email va parolingiz bilan kiring" : "Tizimga kirish uchun maxsus kodni kiriting"}</p>
 
-        <form onSubmit={submit}>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Kirish kodi"
-            className={`w-full bg-white/5 border text-white p-4 rounded-2xl mb-2 text-center text-2xl tracking-[1em] outline-none transition placeholder-white/25 placeholder:tracking-normal placeholder:text-base ${error ? 'border-red-400/80 shadow-[0_0_0_4px_rgba(239,68,68,0.2)]' : 'border-white/10 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2),0_0_30px_rgba(59,130,246,0.3)]'}`}
-            autoFocus
-          />
-          <p className={`text-center text-xs text-red-300 h-5 transition-opacity ${error ? 'opacity-100' : 'opacity-0'}`}>Noto'g'ri kod</p>
-          <button className="btn-glow w-full py-4 rounded-2xl font-bold mt-2">Tizimga Kirish</button>
+        <form onSubmit={submit} className="space-y-3">
+          {emailMode ? (
+            <>
+              <div className="relative">
+                <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
+                <input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email"
+                  className="w-full bg-white/5 border border-white/10 text-white pl-11 pr-4 py-3.5 rounded-2xl outline-none transition placeholder-white/30 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2)]" autoFocus />
+              </div>
+              <div className="relative">
+                <KeyRound size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
+                <input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Parol"
+                  className="w-full bg-white/5 border border-white/10 text-white pl-11 pr-4 py-3.5 rounded-2xl outline-none transition placeholder-white/30 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2)]" />
+              </div>
+            </>
+          ) : (
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Kirish kodi"
+              className={`w-full bg-white/5 border text-white p-4 rounded-2xl text-center text-2xl tracking-[1em] outline-none transition placeholder-white/25 placeholder:tracking-normal placeholder:text-base ${error ? 'border-red-400/80 shadow-[0_0_0_4px_rgba(239,68,68,0.2)]' : 'border-white/10 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2),0_0_30px_rgba(59,130,246,0.3)]'}`}
+              autoFocus
+            />
+          )}
+          <p role="alert" className={`text-center text-xs text-red-300 min-h-5 transition-opacity ${error ? 'opacity-100' : 'opacity-0'}`}>{error || ' '}</p>
+          <button disabled={busy} className="btn-glow w-full py-4 rounded-2xl font-bold flex items-center justify-center gap-2">
+            {busy && <Loader2 size={18} className="animate-spin" />} Tizimga Kirish
+          </button>
         </form>
         <Link to="/" className="mt-6 flex items-center justify-center gap-1.5 text-sm text-white/50 hover:text-white transition"><Home size={14} /> Saytga qaytish</Link>
       </div>
@@ -72,8 +98,9 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
 /* ================= Panel ================= */
 const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const [tab, setTab] = useState<Tab>('dashboard');
-  const [products, setProducts] = useState<Product[]>(() => getProducts());
-  const [orders, setOrders] = useState<Order[]>(() => getOrders());
+  const [products, setProducts] = useState<Product[]>(() => getCachedProducts());
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<{ product: Product; isNew: boolean } | null>(null);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
   const [lastSync, setLastSync] = useState(new Date());
@@ -84,13 +111,23 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const tabRef = useRef(tab);
   tabRef.current = tab;
 
-  /* ---------- Real-time obuna ---------- */
-  useEffect(() => subscribeStore(change => {
-    if (change.kind === 'products') setProducts(getProducts());
+  /* ---------- Ma'lumotlarni yuklash + real-time ---------- */
+  const refreshProducts = useCallback(async () => {
+    try { setProducts(await fetchProducts()); } catch (e) { push({ kind: 'error', title: "Mahsulotlarni yuklab bo'lmadi", desc: (e as Error).message }); }
+  }, [push]);
+  const refreshOrders = useCallback(async () => {
+    try { const next = await fetchOrders(); setOrders(next); return next; } catch (e) { push({ kind: 'error', title: "Buyurtmalarni yuklab bo'lmadi", desc: (e as Error).message }); return null; }
+  }, [push]);
+
+  useEffect(() => {
+    Promise.all([refreshProducts(), refreshOrders()]).finally(() => setLoading(false));
+  }, [refreshProducts, refreshOrders]);
+
+  useEffect(() => subscribe(async change => {
+    if (change.kind === 'products') await refreshProducts();
     if (change.kind === 'orders') {
-      const next = getOrders();
-      setOrders(next);
-      if (change.reason === 'new-order' && change.orderId) {
+      const next = await refreshOrders();
+      if (change.reason === 'new-order' && change.orderId && next) {
         const o = next.find(x => x.id === change.orderId);
         setFreshIds(s => new Set(s).add(change.orderId!));
         push({
@@ -103,7 +140,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     }
     setLastSync(new Date());
     setPulse(p => p + 1);
-  }), [push]);
+  }), [push, refreshProducts, refreshOrders]);
 
   // Brauzer sarlavhasida kutilayotgan buyurtmalar soni
   const pending = orders.filter(o => o.status === 'Pending').length;
@@ -113,10 +150,10 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     return () => { document.title = prev; };
   }, [pending]);
 
-  /** Saqlashdagi xatolarni (masalan, xotira to'lishi) foydalanuvchiga ko'rsatadi */
-  const safe = (fn: () => void): boolean => {
+  /** Saqlashdagi xatolarni (xotira to'lishi, internet, ruxsat) foydalanuvchiga ko'rsatadi */
+  const run = async (fn: () => Promise<unknown> | unknown): Promise<boolean> => {
     try {
-      fn();
+      await fn();
       return true;
     } catch (e) {
       push({ kind: 'error', title: "Saqlab bo'lmadi", desc: e instanceof StorageFullError ? e.message : String((e as Error)?.message || e) });
@@ -132,35 +169,54 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     setEditing({ product: copy, isNew: true });
   };
 
-  const handleSave = (p: Product) => {
+  const handleSave = async (p: Product) => {
     const isNew = !p.id;
-    const toSave = { ...p, id: p.id || `prod_${Date.now()}` };
-    if (!safe(() => saveProduct(toSave))) return;
+    let saved: Product | null = null;
+    if (!(await run(async () => { saved = await saveProduct(p); }))) return false;
     setEditing(null);
-    push({ kind: 'success', title: isNew ? "Mahsulot qo'shildi" : 'O\'zgarishlar saqlandi', desc: toSave.name });
+    await refreshProducts();
+    push({ kind: 'success', title: isNew ? "Mahsulot qo'shildi" : "O'zgarishlar saqlandi", desc: (saved as Product | null)?.name ?? p.name });
+    return true;
   };
 
-  const handleDelete = (ids: string[]) => {
-    const before = getProducts();
-    if (!safe(() => deleteProducts(ids))) return;
+  const handleDelete = async (ids: string[]) => {
+    const before = products;
+    if (!(await run(() => deleteProducts(ids)))) return;
+    await refreshProducts();
     const names = before.filter(p => ids.includes(p.id)).map(p => p.name);
     push({
       kind: 'warning',
       title: ids.length > 1 ? `${ids.length} ta mahsulot o'chirildi` : "Mahsulot o'chirildi",
       desc: names.slice(0, 2).join(', ') + (names.length > 2 ? '…' : ''),
-      action: { label: 'Bekor qilish', onClick: () => { if (safe(() => saveProducts(before))) push({ kind: 'info', title: 'Qayta tiklandi' }); } },
+      action: {
+        label: 'Bekor qilish',
+        onClick: async () => {
+          if (await run(() => restoreProducts(before))) { await refreshProducts(); push({ kind: 'info', title: 'Qayta tiklandi' }); }
+        },
+      },
     });
   };
 
-  const handleQuickStock = (p: Product, index: number, delta: number) => {
+  const handleQuickStock = async (p: Product, index: number, delta: number) => {
     const stock = p.liters.map((_, i) => p.stock?.[i] ?? 0);
     stock[index] = Math.max(0, stock[index] + delta);
-    safe(() => saveProduct({ ...p, stock }));
+    const next = { ...p, stock };
+    setProducts(list => list.map(x => (x.id === p.id ? next : x))); // darhol ko'rsatish
+    if (!(await run(() => saveProduct(next)))) await refreshProducts();
   };
 
-  const handleStatus = (id: string, status: Order['status']) => {
-    if (!safe(() => updateOrderStatus(id, status))) return;
+  const handleStatus = async (id: string, status: Order['status']) => {
+    const prev = orders;
+    setOrders(list => list.map(o => (o.id === id ? { ...o, status } : o)));
     setFreshIds(s => { const n = new Set(s); n.delete(id); return n; });
+    if (!(await run(() => updateOrderStatus(id, status)))) setOrders(prev);
+  };
+
+  const handleReset = async () => {
+    if (await run(() => resetStatistics())) {
+      await Promise.all([refreshOrders(), refreshProducts()]);
+      push({ kind: 'info', title: 'Statistika tozalandi' });
+    }
   };
 
   /* ---------- Hisobot (PDF) ---------- */
@@ -248,6 +304,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                 Jonli rejim
               </div>
               <p className="text-[11px] text-white/40 mt-1">Yangilandi: {syncTime}</p>
+              <p className="text-[11px] text-white/40 mt-1 flex items-center gap-1"><Database size={11} />{backendName === 'supabase' ? 'Supabase bazasi (barcha qurilmalar)' : 'Lokal rejim (faqat shu brauzer)'}</p>
             </div>
             <button onClick={onLogout} className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-semibold text-white/60 hover:text-red-300 hover:bg-red-500/10 transition"><LogOut size={18} /> Chiqish</button>
           </div>
@@ -318,7 +375,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         title="Statistika tozalansinmi?"
         desc="Barcha buyurtmalar tarixi va sotuv hisoblagichlari o'chiriladi. Buni qaytarib bo'lmaydi."
         confirmLabel="Ha, tozalash"
-        onConfirm={() => { resetStatistics(); push({ kind: 'info', title: 'Statistika tozalandi' }); }}
+        onConfirm={handleReset}
         onClose={() => setConfirmReset(false)}
       />
     </div>
@@ -326,11 +383,14 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
 };
 
 const Admin: React.FC = () => {
-  const [auth, setAuth] = useState(() => sessionStorage.getItem(AUTH_KEY) === '1');
-  const logout = () => { sessionStorage.removeItem(AUTH_KEY); setAuth(false); };
+  const [auth, setAuth] = useState<boolean | null>(null); // null = tekshirilmoqda
+  useEffect(() => { getAdminSession().then(setAuth).catch(() => setAuth(false)); }, []);
+  const logout = async () => { await adminSignOut(); setAuth(false); };
   return (
     <ToastProvider>
-      {auth ? <Panel onLogout={logout} /> : <Login onOk={() => setAuth(true)} />}
+      {auth === null ? (
+        <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white/60"><Loader2 className="animate-spin" /></div>
+      ) : auth ? <Panel onLogout={logout} /> : <Login onOk={() => setAuth(true)} />}
     </ToastProvider>
   );
 };
