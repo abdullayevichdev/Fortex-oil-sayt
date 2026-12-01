@@ -1,16 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Product, CartItem } from './types';
-import { getCachedProducts, fetchProducts, subscribe } from './services/api';
+import { getCachedProducts, fetchProducts, fetchRatings, subscribe, RatingMap } from './services/api';
+import { stockOf, firstAvailableLiter } from './utils/stock';
+import { useToast } from './pages/admin/ui';
+import { useLanguage } from './contexts/LanguageContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Products from './pages/Products';
 import Cart from './pages/Cart';
+import Track from './pages/Track';
 import Admin from './pages/Admin';
 import MotionFX from './components/MotionFX';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { SettingsProvider } from './contexts/SettingsContext';
+import { ToastProvider } from './pages/admin/ui';
 
 const Layout: React.FC = () => {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -31,8 +37,21 @@ const Layout: React.FC = () => {
       if (!p) return [];
       const i = p.liters.indexOf(item.selectedLiter);
       if (i < 0) return [];
-      return [{ ...item, product: p, selectedPrice: p.price_uzs[i] ?? item.selectedPrice }];
+      const left = stockOf(p, item.selectedLiter);
+      if (left === 0) return [];
+      const quantity = left === null ? item.quantity : Math.min(item.quantity, left);
+      return [{ ...item, product: p, quantity, selectedPrice: p.price_uzs[i] ?? item.selectedPrice }];
     });
+
+  const { push } = useToast();
+  const { t } = useLanguage();
+  const [ratings, setRatings] = useState<RatingMap>({});
+
+  // Mahsulotlarga haqiqiy reytinglarni qo'shish (izohlardan hisoblanadi)
+  const productsWithRatings = React.useMemo(
+    () => products.map(p => (ratings[p.id] ? { ...p, rating: ratings[p.id].avg, reviewCount: ratings[p.id].count } : p)),
+    [products, ratings]
+  );
 
   useEffect(() => {
     let alive = true;
@@ -58,45 +77,54 @@ const Layout: React.FC = () => {
         if (alive) setProductsLoading(false);
       }
     };
+    const loadRatings = () => fetchRatings().then(r => { if (alive) setRatings(r); }).catch(() => { /* 04-SQL hali yo'q bo'lsa — reytingsiz */ });
     load();
+    loadRatings();
 
-    // Real-time: admin mahsulotni o'zgartirsa, do'kon va savat darhol yangilanadi (Supabase'da — barcha qurilmalarda)
-    const unsubscribe = subscribe(change => { if (change.kind === 'products') load(); });
+    // Real-time: admin mahsulotni o'zgartirsa yoki yangi izoh tushsa — do'kon va savat darhol yangilanadi
+    const unsubscribe = subscribe(change => {
+      if (change.kind === 'products') load();
+      if (change.kind === 'reviews') loadRatings();
+    });
     return () => { alive = false; unsubscribe(); };
   }, []);
 
   const addToCart = (product: Product, selectedLiter?: string) => {
-    // Default to first liter option if not specified
-    const liter = selectedLiter || product.liters[0];
+    const liter = selectedLiter || firstAvailableLiter(product);
     const literIndex = product.liters.indexOf(liter);
     const price = product.price_uzs[literIndex];
+    const left = stockOf(product, liter);
+    const inCart = cart.find(i => i.product.id === product.id && i.selectedLiter === liter)?.quantity ?? 0;
+
+    // Omborda yetarli bo'lmasa — qo'shilmaydi
+    if (left !== null && inCart + 1 > left) {
+      push({ kind: 'warning', title: left === 0 ? t('stock_out') : t('cart_stock_limit', { n: String(left) }), desc: `${product.name} (${liter})` });
+      return;
+    }
 
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id && item.selectedLiter === liter);
-      let newCart;
-      if (existing) {
-        newCart = prev.map(item =>
-          (item.product.id === product.id && item.selectedLiter === liter)
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      } else {
-        newCart = [...prev, { product, selectedLiter: liter, selectedPrice: price, quantity: 1 }];
-      }
+      const newCart = existing
+        ? prev.map(item => (item === existing ? { ...item, quantity: item.quantity + 1 } : item))
+        : [...prev, { product, selectedLiter: liter, selectedPrice: price, quantity: 1 }];
       sessionStorage.setItem('cart', JSON.stringify(newCart));
       return newCart;
     });
+    push({ kind: 'success', title: t('cart_added'), desc: `${product.name} · ${liter}` });
   };
 
   const updateCartQuantity = (productId: string, liter: string, delta: number) => {
+    const item = cart.find(i => i.product.id === productId && i.selectedLiter === liter);
+    if (item && delta > 0) {
+      const left = stockOf(item.product, liter);
+      if (left !== null && item.quantity + delta > left) {
+        push({ kind: 'warning', title: t('cart_stock_limit', { n: String(left) }), desc: `${item.product.name} (${liter})` });
+        return;
+      }
+    }
     setCart(prev => {
-      const newCart = prev.map(item => {
-        if (item.product.id === productId && item.selectedLiter === liter) {
-          const newQty = Math.max(0, item.quantity + delta);
-          return { ...item, quantity: newQty };
-        }
-        return item;
-      }).filter(item => item.quantity > 0);
+      const newCart = prev.map(i => (i.product.id === productId && i.selectedLiter === liter ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i))
+        .filter(i => i.quantity > 0);
       sessionStorage.setItem('cart', JSON.stringify(newCart));
       return newCart;
     });
@@ -115,9 +143,10 @@ const Layout: React.FC = () => {
       {!isAdmin && <Navbar cartCount={totalItems} />}
       <main key={location.pathname} className="page-enter relative z-10 flex-grow w-full max-w-full">
         <Routes>
-          <Route path="/" element={<Home products={products} addToCart={addToCart} />} />
-          <Route path="/products" element={<Products products={products} loading={productsLoading && products.length === 0} addToCart={addToCart} />} />
+          <Route path="/" element={<Home products={productsWithRatings} addToCart={addToCart} />} />
+          <Route path="/products" element={<Products products={productsWithRatings} loading={productsLoading && products.length === 0} addToCart={addToCart} />} />
           <Route path="/cart" element={<Cart cart={cart} updateQuantity={updateCartQuantity} clearCart={clearCart} />} />
+          <Route path="/track" element={<Track />} />
           <Route path="/admin" element={<Admin />} />
         </Routes>
       </main>
@@ -130,9 +159,13 @@ const App: React.FC = () => {
   return (
     <LanguageProvider>
       <ThemeProvider>
-        <Router>
-          <Layout />
-        </Router>
+        <SettingsProvider>
+          <ToastProvider>
+            <Router>
+              <Layout />
+            </Router>
+          </ToastProvider>
+        </SettingsProvider>
       </ThemeProvider>
     </LanguageProvider>
   );

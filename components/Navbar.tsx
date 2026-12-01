@@ -50,6 +50,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
   const links = [
     { to: '/', label: t('home') },
     { to: '/products', label: t('products') },
+    { to: '/track', label: t('track_title') },
   ];
 
   const pillLink = (active: boolean) =>
@@ -79,7 +80,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center gap-1">
             {links.map(l => (
-              <Link key={l.to} to={l.to} className={pillLink(location.pathname === l.to)}>{l.label}</Link>
+              <Link key={l.to} to={l.to} className={`${pillLink(location.pathname === l.to)} ${l.to === '/track' ? 'hidden lg:inline-flex' : ''}`}>{l.label}</Link>
             ))}
             <button onClick={goToServices} className={pillLink(false)}>{t('services')}</button>
             <Link to="/admin" className={pillLink(location.pathname === '/admin')}>{t('admin')}</Link>
@@ -138,6 +139,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
               {[
                 { to: '/', label: t('home') },
                 { to: '/products', label: t('products') },
+                { to: '/track', label: t('track_title') },
               ].map((l, i) => (
                 <Link key={l.to} to={l.to} onClick={() => setIsOpen(false)} className="animate-fade-in-up opacity-0 flex items-center justify-between text-white/85 hover:text-white text-base font-semibold px-4 py-3 rounded-2xl hover:bg-white/10 transition" style={{ animationDelay: `${i * 0.05}s` }}>
                   {l.label}<ChevronRight size={18} className="text-white/40" />

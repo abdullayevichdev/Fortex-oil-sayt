@@ -14,6 +14,7 @@ export interface Product {
   };
   reviews?: Review[];
   rating?: number;
+  reviewCount?: number;
   telegram_bot?: {
     buy_button: boolean;
     status_sequence: string[];
@@ -82,4 +83,58 @@ export interface Review {
   rating: number; // 1-5
   comment: string;
   date: string;
+}
+/** Admin paneldan o'zgartiriladigan sayt sozlamalari (Supabase: settings jadvali) */
+export interface SiteSettings {
+  phone: string;
+  email: string;
+  address: string;
+  card_number: string;
+  card_holder: string;
+  telegram: string;
+  instagram: string;
+  working_hours: string;
+  service_badges: string[];
+}
+
+export const DEFAULT_SETTINGS: SiteSettings = {
+  phone: COMPANY_INFO.phone,
+  email: COMPANY_INFO.email,
+  address: COMPANY_INFO.address,
+  card_number: COMPANY_INFO.card,
+  card_holder: 'Fortex MCHJ',
+  telegram: COMPANY_INFO.telegram,
+  instagram: COMPANY_INFO.instagram,
+  working_hours: 'Har kuni 09:00 – 20:00',
+  service_badges: ['Tajribali ustalar', 'Tez va sifatli xizmat', 'Faqat original moylar'],
+};
+
+export interface BookingRecord {
+  id: string;
+  name: string;
+  phone: string;
+  carModel: string;
+  serviceType: string;
+  date: string;
+  status: 'new' | 'confirmed' | 'done' | 'cancelled';
+  createdAt: string;
+}
+
+export interface ReviewRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  userName: string;
+  rating: number;
+  comment: string;
+  approved: boolean;
+  createdAt: string;
+}
+
+export interface OrderStatusInfo {
+  orderId: string;
+  status: Order['status'];
+  total: number;
+  createdAt: string;
+  itemsCount: number;
 }

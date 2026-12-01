@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Download, Phone, ChevronDown, CreditCard, Banknote, ShoppingBag, Copy } from 'lucide-react';
-import { Order, Product } from '../../types';
+import { Search, Download, Phone, ChevronDown, CreditCard, Banknote, ShoppingBag, Copy, FileText } from 'lucide-react';
+import { Order, Product, SiteSettings } from '../../types';
+import { downloadReceiptPDF } from '../../utils/pdf';
 import { handleImageError, imgSrc } from '../../utils/image';
 import { fmt, fmtUZS, fmtDateTime, timeAgo, downloadCSV, STATUS_META, STATUS_ORDER, StatusChip, EmptyState, useToast } from './ui';
 
@@ -12,9 +13,10 @@ interface Props {
   freshIds: Set<string>;
   onStatus: (id: string, status: Order['status']) => void;
   products: Product[];
+  settings: SiteSettings;
 }
 
-const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products }) => {
+const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products, settings }) => {
   // Buyurtmada rasm saqlanmagan bo'lishi mumkin — joriy mahsulotdan olamiz
   const imgById = useMemo(() => new Map(products.map(p => [p.id, p.image_url])), [products]);
   const imageOf = (p: Product) => p.image_url || imgById.get(p.id) || '';
@@ -158,6 +160,7 @@ const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products }
                           <button onClick={() => { navigator.clipboard?.writeText(o.phone); push({ kind: 'info', title: 'Raqam nusxalandi', desc: o.phone }); }} className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1 hover:text-blue-600"><Copy size={12} />{o.phone}</button>
                         </div>
                         <a href={`tel:${o.phone.replace(/\s/g, '')}`} className="btn-glow w-full py-2.5 rounded-xl font-bold flex items-center justify-center gap-2"><Phone size={15} /> Qo'ng'iroq qilish</a>
+                        <button onClick={() => downloadReceiptPDF({ ...o, items: o.items.map(i => ({ ...i, product: { ...i.product, image_url: imageOf(i.product) } })) }, settings, `${window.location.origin}/#/track`).catch(() => push({ kind: 'error', title: "Chekni yaratib bo'lmadi" }))} className="btn-glass w-full py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 text-slate-700 dark:text-white"><FileText size={15} /> Chek (PDF)</button>
                       </div>
                     </div>
                   </div>

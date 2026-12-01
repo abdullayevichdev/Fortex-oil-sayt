@@ -1,6 +1,7 @@
 import React from 'react';
 import { Product } from '../types';
-import { ShoppingCart, Eye, Tag } from 'lucide-react';
+import { ShoppingCart, Eye, Tag, Star } from 'lucide-react';
+import { isSoldOut, LOW_STOCK_LIMIT } from '../utils/stock';
 import { handleImageError, imgSrc } from '../utils/image';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -12,6 +13,8 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewDetails }) => {
   const { t } = useLanguage();
+  const soldOut = isSoldOut(product);
+  const totalLeft = product.stock?.length ? product.stock.reduce((a, b) => a + (Number(b) || 0), 0) : null;
   return (
     <div className="glass spotlight group rounded-[22px] sm:rounded-[28px] flex flex-col h-full transition-all duration-500 sm:hover:-translate-y-2 hover:shadow-[0_30px_60px_-20px_rgba(37,99,235,0.45)]">
 
@@ -33,6 +36,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
               <Tag size={10} className="mr-1" /> {t('sale')}
             </span>
           )}
+          {soldOut && (
+            <span className="bg-slate-900/85 text-white text-[10px] font-bold px-3 py-1 rounded-full">{t('stock_out')}</span>
+          )}
           {product.tags.includes("New") && (
             <span className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-[0_0_16px_rgba(59,130,246,0.6)]">
               {t('new')}
@@ -51,6 +57,19 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
         <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-lg mb-2 sm:mb-3 line-clamp-2 leading-tight tracking-tight cursor-pointer" onClick={() => onViewDetails(product)}>
           {product.name}
         </h3>
+
+        {/* Haqiqiy reyting (izohlardan) va ombor holati */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1 mb-2 sm:mb-3 text-[11px] sm:text-xs">
+          {product.reviewCount ? (
+            <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400" title={t('reviews_count', { n: String(product.reviewCount) })}>
+              <Star size={12} className="fill-amber-400 text-amber-400" /> {product.rating?.toFixed(1)}
+              <span className="font-medium text-slate-400">({product.reviewCount})</span>
+            </span>
+          ) : null}
+          {totalLeft !== null && !soldOut && totalLeft <= LOW_STOCK_LIMIT && (
+            <span className="font-semibold text-orange-600 dark:text-orange-400">{t('stock_low', { n: String(totalLeft) })}</span>
+          )}
+        </div>
 
         <div className="mt-auto pt-2.5 sm:pt-4 border-t border-slate-900/5 dark:border-white/10">
           <div className="flex items-end justify-between mb-2.5 sm:mb-4">
@@ -75,9 +94,10 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
             </button>
             <button
               onClick={() => onAddToCart(product)}
+              disabled={soldOut}
               className="btn-glow flex items-center justify-center py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold"
             >
-              <ShoppingCart size={16} className="mr-1.5 sm:mr-2 shrink-0" /> {t('add_to_cart_short')}
+              <ShoppingCart size={16} className="mr-1.5 sm:mr-2 shrink-0" /> {soldOut ? t('stock_out') : t('add_to_cart_short')}
             </button>
           </div>
         </div>

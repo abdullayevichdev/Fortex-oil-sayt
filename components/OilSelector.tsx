@@ -3,6 +3,7 @@ import { Product } from '../types';
 import { Search, ChevronRight, Droplet, Car, CheckCircle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { handleImageError, imgSrc } from '../utils/image';
+import { isSoldOut } from '../utils/stock';
 
 interface OilSelectorProps {
     products: Product[];
@@ -171,42 +172,24 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
     const [loading, setLoading] = useState(false);
     const { t } = useLanguage();
 
+    const [searched, setSearched] = useState(false);
+
+    // Haqiqiy qidiruv — sun'iy kutish yo'q. Mahsulotlar bazadagi joriy ro'yxatdan olinadi.
     const handleSearch = () => {
         if (!brand || !model) return;
-
         setLoading(true);
-        setResults([]);
-
-        // Simulate analysis delay
-        setTimeout(() => {
-            const viscosity = RECOMMENDATIONS[model];
-            if (viscosity) {
-                // Find ALL matches
-                let matches = products.filter(p => p.name.includes(viscosity));
-
-                // FALLBACK LOGIC: If 0W-20 is recommended but not found, try 5W-30
-                if (matches.length === 0 && viscosity === '0W-20') {
-                    matches = products.filter(p => p.name.includes('5W-30'));
-                }
-
-                // Sort: Prioritize Premium Brands
-                const prioritizedBrands = ['LiQui Moly', 'Shell', 'Castrol', 'Motul', 'ZIC', 'Mobil'];
-
-                matches.sort((a, b) => {
-                    const aPrioritized = prioritizedBrands.some(brand => a.name.includes(brand));
-                    const bPrioritized = prioritizedBrands.some(brand => b.name.includes(brand));
-                    if (aPrioritized && !bPrioritized) return -1;
-                    if (!aPrioritized && bPrioritized) return 1;
-                    return 0; // Keep original order otherwise
-                });
-
-                // If no exact viscosity match found, maybe fallback? 
-                // For now, strict match on viscosity string in name.
-
-                setResults(matches);
-            }
-            setLoading(false);
-        }, 1500);
+        const viscosity = RECOMMENDATIONS[model];
+        const has = (p: Product, v: string) => p.name.toUpperCase().includes(v.toUpperCase());
+        let matches = viscosity ? products.filter(p => has(p, viscosity)) : [];
+        // 0W-20 topilmasa — eng yaqin muqobil 5W-30
+        if (matches.length === 0 && viscosity === '0W-20') matches = products.filter(p => has(p, '5W-30'));
+        // Avval omborda borlari, keyin ko'p sotilganlari
+        matches = matches
+            .filter(p => !isSoldOut(p))
+            .sort((a, b) => (b.sales || 0) - (a.sales || 0));
+        setResults(matches);
+        setSearched(true);
+        setLoading(false);
     };
 
     const selectCls = "field appearance-none cursor-pointer text-lg font-bold px-5 py-4 pr-12 rounded-2xl";
@@ -249,7 +232,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                             <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-[0.14em] mb-2 ml-1">{t('os_brand')}</label>
                             <select
                                 value={brand}
-                                onChange={e => { setBrand(e.target.value); setModel(''); setResults([]); }}
+                                onChange={e => { setBrand(e.target.value); setModel(''); setResults([]); setSearched(false); }}
                                 className={selectCls}
                             >
                                 <option value="">{t('os_select')}</option>
@@ -267,7 +250,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                             <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-[0.14em] mb-2 ml-1">{t('os_model')}</label>
                             <select
                                 value={model}
-                                onChange={e => { setModel(e.target.value); setResults([]); }}
+                                onChange={e => { setModel(e.target.value); setResults([]); setSearched(false); }}
                                 disabled={!brand}
                                 className={selectCls}
                             >
@@ -302,6 +285,12 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
                             </button>
                         </div>
                     </div>
+
+                    {searched && results.length === 0 && (
+                        <div className="mt-8 pt-6 border-t border-dashed border-slate-900/10 dark:border-white/10 text-sm text-slate-600 dark:text-slate-300 animate-fade-in">
+                            {brand} {model}: {RECOMMENDATIONS[model] ? `${RECOMMENDATIONS[model]} ` : ''}hozir omborda mos moy topilmadi. Iltimos, qo'ng'iroq qiling — mutaxassis tanlashga yordam beradi.
+                        </div>
+                    )}
 
                     {/* Results Section */}
                     {results.length > 0 && (

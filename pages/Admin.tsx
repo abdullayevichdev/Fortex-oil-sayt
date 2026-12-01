@@ -1,20 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { jsPDF } from 'jspdf';
-import { LayoutDashboard, Package, ShoppingBag, LogOut, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink, Loader2, Mail, KeyRound, Database } from 'lucide-react';
+import { downloadReportPDF } from '../utils/pdf';
+import { LayoutDashboard, Package, ShoppingBag, LogOut, CalendarClock, MessageSquare, Settings2, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink, Loader2, Mail, KeyRound, Database } from 'lucide-react';
 import { Product, Order } from '../types';
 import {
   getCachedProducts, fetchProducts, fetchOrders, saveProduct, restoreProducts, deleteProducts, updateOrderStatus, resetStatistics,
   subscribe, StorageFullError, adminLoginMode, adminSignIn, adminSignOut, getAdminSession, backendName,
+  fetchBookings, updateBookingStatus, deleteBooking, fetchAllReviews, setReviewApproved, deleteReview, fetchSettings, saveSettings,
 } from '../services/api';
+import { BookingRecord, ReviewRecord, SiteSettings, DEFAULT_SETTINGS } from '../types';
 import { useTheme } from '../contexts/ThemeContext';
 import Dashboard from './admin/Dashboard';
 import ProductsManager from './admin/ProductsManager';
 import OrdersManager from './admin/OrdersManager';
+import BookingsManager from './admin/BookingsManager';
+import ReviewsManager from './admin/ReviewsManager';
+import SettingsManager from './admin/SettingsManager';
 import ProductEditor, { blankProduct } from './admin/ProductEditor';
 import { ToastProvider, useToast, ConfirmDialog, fmt, fmtUZS, STATUS_META, STATUS_ORDER } from './admin/ui';
 
-type Tab = 'dashboard' | 'products' | 'orders';
+type Tab = 'dashboard' | 'products' | 'orders' | 'bookings' | 'reviews' | 'settings';
 
 /* ================= Kirish oynasi ================= */
 const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
@@ -106,10 +111,18 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const [lastSync, setLastSync] = useState(new Date());
   const [pulse, setPulse] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
+  const supa = backendName === 'supabase';
   const { theme, toggleTheme } = useTheme();
   const { push } = useToast();
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  const bookingsRef = useRef<BookingRecord[]>([]);
+  const reviewsRef = useRef<ReviewRecord[]>([]);
+  bookingsRef.current = bookings;
+  reviewsRef.current = reviews;
 
   /* ---------- Ma'lumotlarni yuklash + real-time ---------- */
   const refreshProducts = useCallback(async () => {
@@ -119,12 +132,44 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     try { const next = await fetchOrders(); setOrders(next); return next; } catch (e) { push({ kind: 'error', title: "Buyurtmalarni yuklab bo'lmadi", desc: (e as Error).message }); return null; }
   }, [push]);
 
+  // Yozilishlar, izohlar va sozlamalar (04-SQL ishga tushirilmagan bo'lsa jim o'tadi)
+  const refreshBookings = useCallback(async () => {
+    if (!supa) return null;
+    try { const b = await fetchBookings(); setBookings(b); return b; } catch { return null; }
+  }, [supa]);
+  const refreshReviews = useCallback(async () => {
+    if (!supa) return null;
+    try { const r = await fetchAllReviews(); setReviews(r); return r; } catch { return null; }
+  }, [supa]);
+  const refreshSettings = useCallback(async () => {
+    try { setSettings(await fetchSettings()); } catch { /* standart qiymatlar */ }
+  }, []);
+
   useEffect(() => {
-    Promise.all([refreshProducts(), refreshOrders()]).finally(() => setLoading(false));
-  }, [refreshProducts, refreshOrders]);
+    Promise.all([refreshProducts(), refreshOrders(), refreshBookings(), refreshReviews(), refreshSettings()]).finally(() => setLoading(false));
+  }, [refreshProducts, refreshOrders, refreshBookings, refreshReviews, refreshSettings]);
 
   useEffect(() => subscribe(async change => {
     if (change.kind === 'products') await refreshProducts();
+    if (change.kind === 'settings') await refreshSettings();
+    if (change.kind === 'bookings') {
+      const before = new Set(bookingsRef.current.map(b => b.id));
+      const next = await refreshBookings();
+      const added = change.reason === 'new' && next ? next.filter(b => !before.has(b.id)) : [];
+      if (added.length) {
+        setFreshIds(s => { const n = new Set(s); added.forEach(b => n.add(b.id)); return n; });
+        push({ kind: 'success', title: '🛠 Yangi servisga yozilish', desc: `${added[0].name} · ${added[0].carModel}`, action: tabRef.current !== 'bookings' ? { label: "Ko'rish", onClick: () => setTab('bookings') } : undefined });
+      }
+    }
+    if (change.kind === 'reviews') {
+      const before = new Set(reviewsRef.current.map(r => r.id));
+      const next = await refreshReviews();
+      const added = change.reason === 'new' && next ? next.filter(r => !before.has(r.id)) : [];
+      if (added.length) {
+        setFreshIds(s => { const n = new Set(s); added.forEach(r => n.add(r.id)); return n; });
+        push({ kind: 'info', title: `⭐ Yangi izoh (${added[0].rating}/5)`, desc: `${added[0].userName}: ${added[0].productName}`, action: tabRef.current !== 'reviews' ? { label: "Ko'rish", onClick: () => setTab('reviews') } : undefined });
+      }
+    }
     if (change.kind === 'orders') {
       const next = await refreshOrders();
       if (change.reason === 'new-order' && change.orderId && next) {
@@ -140,7 +185,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     }
     setLastSync(new Date());
     setPulse(p => p + 1);
-  }), [push, refreshProducts, refreshOrders]);
+  }), [push, refreshProducts, refreshOrders, refreshBookings, refreshReviews, refreshSettings]);
 
   // Brauzer sarlavhasida kutilayotgan buyurtmalar soni
   const pending = orders.filter(o => o.status === 'Pending').length;
@@ -219,48 +264,56 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     }
   };
 
+  /* ---------- Yozilishlar / izohlar / sozlamalar ---------- */
+  const handleBookingStatus = async (id: string, status: BookingRecord['status']) => {
+    const prev = bookings;
+    setBookings(l => l.map(b => (b.id === id ? { ...b, status } : b)));
+    setFreshIds(s => { const n = new Set(s); n.delete(id); return n; });
+    if (!(await run(() => updateBookingStatus(id, status)))) setBookings(prev);
+  };
+  const handleBookingDelete = async (id: string) => {
+    if (await run(() => deleteBooking(id))) { setBookings(l => l.filter(b => b.id !== id)); push({ kind: 'info', title: "Yozilish o'chirildi" }); }
+  };
+  const handleReviewApprove = async (id: string, approved: boolean) => {
+    const prev = reviews;
+    setReviews(l => l.map(r => (r.id === id ? { ...r, approved } : r)));
+    if (!(await run(() => setReviewApproved(id, approved)))) setReviews(prev);
+    else push({ kind: 'success', title: approved ? "Izoh saytda ko'rsatildi" : 'Izoh yashirildi' });
+  };
+  const handleReviewDelete = async (id: string) => {
+    if (await run(() => deleteReview(id))) { setReviews(l => l.filter(r => r.id !== id)); push({ kind: 'info', title: "Izoh o'chirildi" }); }
+  };
+  const handleSaveSettings = async (value: SiteSettings) => {
+    const ok = await run(() => saveSettings(value));
+    if (ok) { setSettings(value); push({ kind: 'success', title: 'Sozlamalar saqlandi', desc: 'Saytda darhol yangilandi' }); }
+    return ok;
+  };
+
   /* ---------- Hisobot (PDF) ---------- */
-  const exportPDF = () => {
-    const doc = new jsPDF();
-    const paid = orders.filter(o => o.status !== 'Cancelled');
-    const revenue = paid.reduce((s, o) => s + o.totalAmount, 0);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.text('FORTEX.UZ', 105, 20, { align: 'center' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(14); doc.text('Statistika hisoboti', 105, 29, { align: 'center' });
-    doc.setLineWidth(0.4); doc.line(20, 34, 190, 34);
-    doc.setFontSize(10); doc.text(`Sana: ${new Date().toLocaleString('ru-RU')}`, 20, 42);
-
-    let y = 56;
-    const line = (a: string, b: string) => { doc.text(a, 25, y); doc.text(b, 190, y, { align: 'right' }); y += 8; };
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text("Umumiy ko'rsatkichlar", 20, y); y += 9;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
-    line('Jami buyurtmalar', `${orders.length} ta`);
-    line('Tushum (bekor qilinganlarsiz)', `${fmt(revenue)} UZS`);
-    line("O'rtacha chek", `${fmt(paid.length ? revenue / paid.length : 0)} UZS`);
-    line('Mahsulotlar soni', `${products.length} ta`);
-
-    y += 6; doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text('Buyurtma holatlari', 20, y); y += 9;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
-    STATUS_ORDER.forEach(s => line(STATUS_META[s].label, `${orders.filter(o => o.status === s).length} ta`));
-
-    y += 6; doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text("Eng ko'p sotilgan mahsulotlar", 20, y); y += 9;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
-    [...products].sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 10).forEach((p, i) => line(`${i + 1}. ${p.name}`, `${p.sales || 0} dona`));
-
-    y += 10; doc.line(20, y, 190, y); y += 12;
-    doc.setFontSize(10); doc.text('Administrator imzosi: _________________', 20, y);
-    doc.save(`fortex-hisobot-${new Date().toISOString().slice(0, 10)}.pdf`);
-    push({ kind: 'success', title: 'Hisobot yuklab olindi' });
+  const exportPDF = async () => {
+    try {
+      await downloadReportPDF({ orders, products, bookings, settings, days: 30 });
+      push({ kind: 'success', title: 'Hisobot yuklab olindi' });
+    } catch (e) {
+      push({ kind: 'error', title: "Hisobotni yaratib bo'lmadi", desc: (e as Error).message });
+    }
   };
 
   const nav: { id: Tab; label: string; icon: React.ElementType; badge?: number }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'products', label: 'Mahsulotlar', icon: Package, badge: products.length },
     { id: 'orders', label: 'Buyurtmalar', icon: ShoppingBag, badge: pending || undefined },
+    { id: 'bookings', label: 'Yozilishlar', icon: CalendarClock, badge: bookings.filter(b => b.status === 'new').length || undefined },
+    { id: 'reviews', label: 'Izohlar', icon: MessageSquare, badge: reviews.length || undefined },
+    { id: 'settings', label: 'Sozlamalar', icon: Settings2 },
   ];
   const titles: Record<Tab, { title: string; sub: string }> = {
     dashboard: { title: 'Umumiy statistika', sub: 'Savdo, buyurtmalar va ombor holati' },
     products: { title: 'Mahsulotlar', sub: `${products.length} ta mahsulot · qo'shish, tahrirlash, ombor` },
     orders: { title: 'Buyurtmalar', sub: `${orders.length} ta buyurtma · ${pending} ta kutilmoqda` },
+    bookings: { title: 'Servisga yozilishlar', sub: `${bookings.length} ta · ${bookings.filter(b => b.status === 'new').length} ta yangi` },
+    reviews: { title: 'Izohlar', sub: `${reviews.length} ta izoh · moderatsiya` },
+    settings: { title: 'Sozlamalar', sub: 'Aloqa, karta, nishonlar — saqlangach saytda darhol yangilanadi' },
   };
 
   const syncTime = useMemo(() => lastSync.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), [lastSync]);
@@ -349,19 +402,22 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           {tab === 'products' && (
             <ProductsManager products={products} onNew={openNew} onEdit={openEdit} onDuplicate={duplicate} onDelete={handleDelete} onQuickStock={handleQuickStock} />
           )}
-          {tab === 'orders' && <OrdersManager orders={orders} freshIds={freshIds} onStatus={handleStatus} products={products} />}
+          {tab === 'orders' && <OrdersManager orders={orders} freshIds={freshIds} onStatus={handleStatus} products={products} settings={settings} />}
+          {tab === 'bookings' && <BookingsManager bookings={bookings} freshIds={freshIds} available={supa} onStatus={handleBookingStatus} onDelete={handleBookingDelete} />}
+          {tab === 'reviews' && <ReviewsManager reviews={reviews} freshIds={freshIds} available={supa} onApprove={handleReviewApprove} onDelete={handleReviewDelete} />}
+          {tab === 'settings' && <SettingsManager settings={settings} onSave={handleSaveSettings} />}
         </main>
       </div>
 
       {/* Mobil pastki menyu */}
-      <nav className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-3 p-1.5" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+      <nav className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-6 p-1" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
         {nav.map(n => {
           const Icon = n.icon; const on = tab === n.id;
           return (
-            <button key={n.id} onClick={() => setTab(n.id)} className={`relative flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[11px] font-bold transition ${on ? 'text-white bg-white/10' : 'text-white/50'}`}>
-              <Icon size={20} className={on ? 'drop-shadow-[0_0_8px_rgba(96,165,250,0.9)]' : ''} />
-              {n.label}
-              {n.id === 'orders' && pending > 0 && <span className="absolute top-1 right-[28%] h-4 min-w-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[10px] flex items-center justify-center">{pending}</span>}
+            <button key={n.id} onClick={() => setTab(n.id)} aria-label={n.label} className={`relative flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[9px] font-bold transition min-w-0 ${on ? 'text-white bg-white/10' : 'text-white/50'}`}>
+              <Icon size={19} className={on ? 'drop-shadow-[0_0_8px_rgba(96,165,250,0.9)]' : ''} />
+              <span className="truncate max-w-full px-0.5">{n.label}</span>
+              {(n.id === 'orders' || n.id === 'bookings') && !!n.badge && <span className="absolute top-0.5 right-[18%] h-4 min-w-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[10px] flex items-center justify-center">{n.badge}</span>}
             </button>
           );
         })}

@@ -11,7 +11,11 @@ const ORDERS_KEY = 'fortex_orders';
    Eslatma: bu faqat bitta brauzer ichida ishlaydi. Boshqa qurilmalar
    o'rtasida real-time uchun server (masalan, Supabase) kerak.
    ========================================================= */
-export type StoreChange = { kind: 'products' | 'orders'; reason?: 'new-order' | 'update' | 'delete' | 'reset'; orderId?: string };
+export type StoreChange = {
+  kind: 'products' | 'orders' | 'settings' | 'reviews' | 'bookings';
+  reason?: 'new-order' | 'new' | 'update' | 'delete' | 'reset';
+  orderId?: string;
+};
 
 const EVENT = 'fortex:store';
 const channel: BroadcastChannel | null =
@@ -153,4 +157,12 @@ export const resetStatistics = () => {
   localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
   emit({ kind: 'orders', reason: 'reset' });
   emit({ kind: 'products', reason: 'reset' });
+};
+
+/* ---------------- Sozlamalar (lokal rejim) ---------------- */
+const SETTINGS_KEY = 'fortex_settings';
+export const getLocalSettings = <T,>(fallback: T): T => ({ ...fallback, ...read<Partial<T>>(SETTINGS_KEY, {}) });
+export const saveLocalSettings = (value: unknown) => {
+  setItem(SETTINGS_KEY, value);
+  emit({ kind: 'settings', reason: 'update' });
 };
