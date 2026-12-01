@@ -4,7 +4,9 @@ import ProductCard from '../components/ProductCard';
 import Modal from '../components/Modal';
 import { Search, Filter, Layers, Check, ChevronDown, SlidersHorizontal, X, Star, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
-import { fetchReviews, createReview } from '../services/api';
+import { useSearchParams } from 'react-router-dom';
+import { fetchReviews, createReview, subscribe } from '../services/api';
+import { stockOf, firstAvailableLiter, LOW_STOCK_LIMIT } from '../utils/stock';
 import { handleImageError, imgSrc } from '../utils/image';
 
 interface ProductsProps {
@@ -56,6 +58,30 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const { t } = useLanguage();
+
+  // Bosh sahifadan "Ko'rish" bosilganda (?p=ID) aynan shu mahsulot oynasi ochiladi
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const id = searchParams.get('p');
+    if (!id || !products.length) return;
+    const found = products.find(p => p.id === id);
+    if (found) handleOpenProduct(found);
+    setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, products]);
+
+  // Ochiq mahsulot oynasidagi izohlar real-time yangilanadi (boshqa mijoz izoh qoldirsa ham)
+  const openId = selectedProduct?.id;
+  useEffect(() => {
+    if (!openId) return;
+    return subscribe(change => {
+      if (change.kind !== 'reviews') return;
+      fetchReviews(openId)
+        .then(reviews => setSelectedProduct(prev => (prev && prev.id === openId ? { ...prev, reviews, rating: avgRating(reviews) } : prev)))
+        .catch(() => {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
 
   // Mobil filtr paneli: Esc bilan yopish va orqa fon scroll'ini to'xtatish
   useEffect(() => {
@@ -171,7 +197,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
 
   const handleOpenProduct = (product: Product) => {
     setSelectedProduct(product);
-    setSelectedLiterForModal(product.liters[0]);
+    setSelectedLiterForModal(firstAvailableLiter(product));
     // Izohlarni bazadan yuklash (lokal rejimda bo'sh ro'yxat)
     fetchReviews(product.id)
       .then(reviews => setSelectedProduct(prev => (prev && prev.id === product.id ? { ...prev, reviews, rating: avgRating(reviews) } : prev)))
@@ -458,7 +484,9 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                     <button
                       key={liter}
                       onClick={() => setSelectedLiterForModal(liter)}
-                      className={`px-4 py-2 rounded-xl font-bold transition-all duration-300 ${selectedLiterForModal === liter
+                      disabled={stockOf(selectedProduct, liter) === 0}
+                      title={stockOf(selectedProduct, liter) === 0 ? t('stock_out') : undefined}
+                      className={`px-4 py-2 rounded-xl font-bold transition-all duration-300 disabled:opacity-40 disabled:line-through disabled:cursor-not-allowed ${selectedLiterForModal === liter
                         ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_0_20px_rgba(59,130,246,0.55),inset_0_1px_0_rgba(255,255,255,0.35)] scale-105'
                         : 'bg-white/50 dark:bg-white/5 border border-slate-900/10 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-blue-400'}`}
                     >
@@ -537,15 +565,28 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                 </div>
               </form>
 
-              <button
-                onClick={() => {
-                  addToCart(selectedProduct, selectedLiterForModal);
-                  setSelectedProduct(null);
-                }}
-                className="btn-glow w-full py-4 rounded-2xl font-bold flex items-center justify-center"
-              >
-                <ShoppingCart size={19} className="mr-2" /> {t('add_to_cart')}
-              </button>
+              {(() => {
+                const left = stockOf(selectedProduct, selectedLiterForModal);
+                return (
+                  <>
+                    {left !== null && (
+                      <p className={`mb-3 text-sm font-semibold ${left === 0 ? 'text-red-600 dark:text-red-400' : left <= LOW_STOCK_LIMIT ? 'text-orange-600 dark:text-orange-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                        {left === 0 ? t('stock_out') : left <= LOW_STOCK_LIMIT ? t('stock_low', { n: String(left) }) : t('stock_in')}
+                      </p>
+                    )}
+                    <button
+                      onClick={() => {
+                        addToCart(selectedProduct, selectedLiterForModal);
+                        setSelectedProduct(null);
+                      }}
+                      disabled={left === 0}
+                      className="btn-glow w-full py-4 rounded-2xl font-bold flex items-center justify-center"
+                    >
+                      <ShoppingCart size={19} className="mr-2" /> {left === 0 ? t('stock_out') : t('add_to_cart')}
+                    </button>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}

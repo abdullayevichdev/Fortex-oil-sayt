@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { CartItem, Order, COMPANY_INFO } from '../types';
-import { Trash2, Plus, Minus, CheckCircle, CreditCard, Banknote, ShoppingBag, ArrowLeft, Loader2, AlertTriangle } from 'lucide-react';
-import { placeOrder } from '../services/api';
+import { CartItem, Order } from '../types';
+import { useSettings } from '../contexts/SettingsContext';
+import { Trash2, Plus, Minus, CheckCircle, CreditCard, Banknote, ShoppingBag, ArrowLeft, Loader2, AlertTriangle, Download } from 'lucide-react';
+import { placeOrder, rememberMyOrder } from '../services/api';
+import OrderStatusCard from '../components/OrderStatusCard';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Link } from 'react-router-dom';
-import jsPDF from 'jspdf';
+import { downloadReceiptPDF } from '../utils/pdf';
 import { handleImageError, imgSrc } from '../utils/image';
 
 interface CartProps {
@@ -19,10 +21,11 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
     phone: '+998 ',
     paymentMethod: 'cash' as 'cash' | 'card'
   });
-  const [orderComplete, setOrderComplete] = useState<string | null>(null);
+  const [orderComplete, setOrderComplete] = useState<Order | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const { t } = useLanguage();
+  const settings = useSettings();
 
   const totalAmount = cart.reduce((sum, item) => sum + (item.selectedPrice * item.quantity), 0);
 
@@ -43,8 +46,9 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
         paymentMethod: formData.paymentMethod,
         items: cart,
       });
+      rememberMyOrder({ id: order.id, phone: order.phone, date: order.date, total: order.totalAmount });
       generatePDF(order);
-      setOrderComplete(order.id);
+      setOrderComplete(order);
       clearCart();
     } catch (err: any) {
       console.error('Buyurtma xatosi:', err);
@@ -77,39 +81,9 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
     setFormData(prev => ({ ...prev, phone: res }));
   };
 
+  // Chiroyli PDF chek (Roboto shrifti, Fortex dizayni) — utils/pdf.ts
   const generatePDF = (order: Order) => {
-    try {
-      const doc = new jsPDF();
-      doc.setFontSize(22);
-      doc.text("FORTEX.UZ", 20, 20);
-      doc.setFontSize(12);
-      doc.text(`Buyurtma: #${order.id}`, 20, 30);
-      doc.text(`Sana: ${new Date(order.date).toLocaleDateString()}`, 20, 36);
-
-      doc.text("-----------------------------------------", 20, 42);
-      doc.text(`Mijoz: ${order.customerName}`, 20, 48);
-      doc.text(`Tel: ${order.phone}`, 20, 54);
-      doc.text(`To'lov turi: ${order.paymentMethod === 'card' ? 'Karta orqali' : 'Naqd pul'}`, 20, 60);
-
-      let y = 70;
-      order.items.forEach((item, index) => {
-        // PDF page break check could be added here for very long orders
-        doc.text(`${index + 1}. ${item.product.name} (${item.selectedLiter}) x ${item.quantity}`, 20, y);
-        doc.text(`${(item.selectedPrice * item.quantity).toLocaleString()} UZS`, 150, y);
-        y += 8;
-      });
-
-      doc.text("-----------------------------------------", 20, y + 5);
-      doc.setFontSize(16);
-      doc.text(`JAMI: ${order.totalAmount.toLocaleString()} UZS`, 20, y + 15);
-
-      doc.setFontSize(10);
-      doc.text("To'lovingiz uchun rahmat! Soliqsiz.", 20, y + 30);
-
-      doc.save(`fortex-order-${order.id}.pdf`);
-    } catch (e) {
-      console.error("PDF generation failed", e);
-    }
+    downloadReceiptPDF(order, settings, `${window.location.origin}/#/track`).catch(e => console.error('PDF xatosi:', e));
   };
 
   const payOption = (active: boolean) =>
@@ -119,7 +93,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
 
   if (orderComplete) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center text-center p-4 pt-28">
+      <div className="min-h-screen flex flex-col items-center justify-center text-center px-4 pt-32 pb-16">
         <div className="glass glow-border p-8 sm:p-12 rounded-[36px] animate-scale-in max-w-lg w-full">
           <span className="glow-halo"></span>
           <div className="relative w-24 h-24 mx-auto mb-8">
@@ -129,13 +103,19 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
             </div>
           </div>
           <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white mb-3">{t('cart_success_title')}</h1>
-          <p className="text-slate-500 dark:text-slate-400 mb-6 font-medium">{t('order_id')} <span className="font-mono bg-slate-900/5 dark:bg-white/10 px-2 py-1 rounded-lg text-slate-700 dark:text-slate-200">{orderComplete}</span></p>
-          <p className="text-slate-600 dark:text-slate-300 mb-8 leading-relaxed">
+          <p className="text-slate-500 dark:text-slate-400 mb-6 font-medium">{t('order_id')} <span className="font-mono bg-slate-900/5 dark:bg-white/10 px-2 py-1 rounded-lg text-slate-700 dark:text-slate-200">{orderComplete.id.replace('ORD-', '')}</span></p>
+          <p className="text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
             {t('cart_success_desc')}
           </p>
-          <Link to="/" className="btn-glow w-full block py-4 rounded-2xl font-bold">
-            {t('cart_home_btn')}
-          </Link>
+          {/* Jonli holat: admin "Qabul qilindi"/"Tayyor" deb belgilasa shu yerda ko'rinadi */}
+          <div className="mb-6"><OrderStatusCard orderId={orderComplete.id} phone={orderComplete.phone} compact /></div>
+          <button type="button" onClick={() => generatePDF(orderComplete)} className="btn-glass w-full py-3.5 rounded-2xl font-bold text-slate-700 dark:text-white mb-3 flex items-center justify-center gap-2">
+            <Download size={18} /> {t('receipt_download')}
+          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <Link to="/track" className="btn-glass py-3.5 rounded-2xl font-bold text-slate-700 dark:text-white text-sm">{t('track_title')}</Link>
+            <Link to="/" className="btn-glow py-3.5 rounded-2xl font-bold text-sm">{t('cart_home_btn')}</Link>
+          </div>
         </div>
       </div>
     );
@@ -285,7 +265,8 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
                     <div className="relative">
                       <div className="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 to-amber-500 mb-4 shadow-inner"></div>
                       <p className="font-medium text-white/50 text-[11px] uppercase tracking-[0.14em] mb-1">{t('cart_card_number')}</p>
-                      <p className="font-mono text-lg sm:text-xl tracking-wider sm:tracking-widest font-bold whitespace-nowrap">{COMPANY_INFO.card}</p>
+                      <p className="font-mono text-lg sm:text-xl tracking-wider sm:tracking-widest font-bold whitespace-nowrap">{settings.card_number}</p>
+                      {settings.card_holder && <p className="text-xs mt-1 text-white/70 font-semibold">{settings.card_holder}</p>}
                       <p className="text-xs mt-3 text-white/50">{t('cart_card_desc')}</p>
                     </div>
                   </div>

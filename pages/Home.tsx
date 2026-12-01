@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import OilSelector from '../components/OilSelector';
 import ProductCard from '../components/ProductCard';
 import ServicesSection from '../components/ServicesSection';
+import { isSoldOut } from '../utils/stock';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface HomeProps {
@@ -12,8 +13,6 @@ interface HomeProps {
   addToCart: (product: Product, liter?: string) => void;
 }
 
-// Bosh sahifada ko'rsatiladigan tanlangan premium mahsulotlar (tartib bilan)
-const FEATURED_IDS = ['p9', 'p10', 'p3', 'p15', 'p5', 'p1'];
 
 const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
   const { t } = useLanguage();
@@ -64,14 +63,14 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
   })), []);
 
   // Tanlangan mahsulotlarni tartib bo'yicha olish; topilmasa birinchi 6 tasi bilan to'ldirish
-  const featuredProducts = (() => {
-    const picked = FEATURED_IDS
-      .map(id => products.find(p => p.id === id))
-      .filter((p): p is Product => Boolean(p));
-    if (picked.length >= 6) return picked.slice(0, 6);
-    const extra = products.filter(p => !picked.includes(p)).slice(0, 6 - picked.length);
-    return [...picked, ...extra];
-  })();
+  // "Eng mashhur" — haqiqiy sotuvlar bo'yicha (bir xil bo'lsa: "Top Product" belgisi, keyin reyting). Tugaganlar chiqmaydi.
+  const featuredProducts = [...products]
+    .filter(p => !isSoldOut(p))
+    .sort((a, b) =>
+      (b.sales || 0) - (a.sales || 0) ||
+      Number(b.tags.includes('Top Product')) - Number(a.tags.includes('Top Product')) ||
+      (b.rating || 0) - (a.rating || 0))
+    .slice(0, 6);
 
   const features = [
     { icon: <ShieldCheck size={26} />, title: t('feat_1_title'), desc: t('feat_1_desc'), tint: 'from-blue-500 to-indigo-600', glow: 'rgba(59,130,246,0.55)' },
@@ -207,7 +206,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
                   <ProductCard
                     product={product}
                     onAddToCart={() => addToCart(product)}
-                    onViewDetails={() => navigate('/products')}
+                    onViewDetails={() => navigate(`/products?p=${encodeURIComponent(product.id)}`)}
                   />
                 </div>
               ))}

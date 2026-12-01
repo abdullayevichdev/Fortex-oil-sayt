@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Calendar, Clock, Car, User, Phone, CheckCircle, ShieldCheck, Zap, Loader2 } from 'lucide-react';
 import { createBooking } from '../services/api';
+import { useSettings } from '../contexts/SettingsContext';
 
 interface BookingForm {
     name: string;
@@ -14,6 +15,7 @@ interface BookingForm {
 // Bosh sahifaga ko'chirilgan "Xizmatlar" bo'limi (avvalgi alohida sahifa o'rniga)
 const ServicesSection: React.FC = () => {
     const { t } = useLanguage();
+    const settings = useSettings();
     const [formData, setFormData] = useState<BookingForm>({
         name: '',
         phone: '+998 ',
@@ -250,22 +252,30 @@ const ServicesSection: React.FC = () => {
                                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/15 to-slate-950/10"></div>
                                 <div className="hero-sweep absolute inset-0 pointer-events-none" aria-hidden="true"></div>
 
-                                {/* Suzib turuvchi shisha nishonlar */}
-                                <div className="absolute top-5 right-5 flex flex-col items-end gap-2">
-                                    <span className="glass-dark animate-float rounded-full px-3.5 py-2 text-xs font-bold text-white flex items-center gap-2">
-                                        <span className="eyebrow-dot text-emerald-300"></span>{t('serv_badge_masters')}
-                                    </span>
-                                    <span className="glass-dark animate-float rounded-full px-3.5 py-2 text-xs font-bold text-white flex items-center gap-2" style={{ animationDelay: '-2s' }}>
-                                        <Clock size={13} className="text-cyan-300" />{t('serv_badge_fast')}
-                                    </span>
-                                </div>
+                                {/* Nishonlar — admin paneldagi "Sozlamalar"dan olinadi (real-time) */}
+                                {settings.service_badges.length > 1 && (
+                                    <div className="absolute top-5 right-5 flex flex-col items-end gap-2">
+                                        {settings.service_badges.slice(0, -1).slice(0, 3).map((b, i) => (
+                                            <span key={b + i} className="glass-dark animate-float rounded-full px-3.5 py-2 text-xs font-bold text-white flex items-center gap-2" style={{ animationDelay: `${-i * 2}s` }}>
+                                                <span className="eyebrow-dot text-emerald-300"></span>{b}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
 
                                 <div className="glass-dark absolute bottom-5 left-5 right-5 rounded-2xl p-5 text-white">
                                     <p className="text-xs uppercase tracking-[0.16em] text-blue-200 font-bold mb-1">FORTEX SERVICE</p>
                                     <p className="font-bold text-xl leading-snug tracking-tight">{t('serv_title')}</p>
-                                    <div className="mt-3 flex items-center gap-2 text-sm text-white/75">
-                                        <ShieldCheck size={16} className="text-emerald-300 shrink-0" />{t('serv_badge_original')}
-                                    </div>
+                                    {settings.service_badges.length > 0 && (
+                                        <div className="mt-3 flex items-center gap-2 text-sm text-white/75">
+                                            <ShieldCheck size={16} className="text-emerald-300 shrink-0" />{settings.service_badges[settings.service_badges.length - 1]}
+                                        </div>
+                                    )}
+                                    {settings.working_hours && (
+                                        <div className="mt-1.5 flex items-center gap-2 text-sm text-white/75">
+                                            <Clock size={16} className="text-cyan-300 shrink-0" />{settings.working_hours}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>

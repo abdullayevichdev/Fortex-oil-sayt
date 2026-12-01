@@ -4,7 +4,7 @@
  *   serverda hisoblanadigan buyurtmalar, Telegram xabarlari serverdan.
  * - Aks holda: avvalgidek brauzer xotirasi (services/storage.ts) va brauzerdan Telegram.
  */
-import { Product, Order, CartItem, Review } from '../types';
+import { Product, Order, CartItem, Review, SiteSettings, DEFAULT_SETTINGS, BookingRecord, ReviewRecord, OrderStatusInfo } from '../types';
 import { supabase, isSupabase } from './supabase';
 import * as local from './storage';
 import { sendOrderToTelegram, sendBookingToTelegram, sendReviewToTelegram } from './telegram';
@@ -219,6 +219,9 @@ export const subscribe = (cb: (change: local.StoreChange) => void): (() => void)
       const id = (payload.new as { id?: string })?.id;
       cb({ kind: 'orders', reason: payload.eventType === 'INSERT' ? 'new-order' : 'update', orderId: id });
     })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => cb({ kind: 'settings', reason: 'update' }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'reviews' }, p => cb({ kind: 'reviews', reason: p.eventType === 'INSERT' ? 'new' : 'update' }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, p => cb({ kind: 'bookings', reason: p.eventType === 'INSERT' ? 'new' : 'update' }))
     .subscribe();
   return () => { client.removeChannel(channel); };
 };
@@ -260,4 +263,112 @@ export const adminSignIn = async (email: string, password: string): Promise<void
 export const adminSignOut = async () => {
   sessionStorage.removeItem(AUTH_KEY);
   if (supabase) await supabase.auth.signOut();
+};
+
+/* ---------------- Sayt sozlamalari ---------------- */
+const normalizeSettings = (raw: Partial<SiteSettings> | null | undefined): SiteSettings => ({
+  ...DEFAULT_SETTINGS,
+  ...(raw || {}),
+  service_badges: Array.isArray(raw?.service_badges) ? raw!.service_badges.filter(Boolean) : DEFAULT_SETTINGS.service_badges,
+});
+
+export const fetchSettings = async (): Promise<SiteSettings> => {
+  if (!supabase) return normalizeSettings(local.getLocalSettings<Partial<SiteSettings>>({}));
+  const { data, error } = await supabase.from('settings').select('data').eq('id', 1).maybeSingle();
+  if (error) fail(error);
+  return normalizeSettings((data?.data ?? null) as Partial<SiteSettings> | null);
+};
+
+export const saveSettings = async (value: SiteSettings) => {
+  if (!supabase) return local.saveLocalSettings(value);
+  const { error } = await supabase.from('settings').update({ data: value }).eq('id', 1);
+  if (error) fail(error);
+};
+
+/* ---------------- Haqiqiy reytinglar ---------------- */
+export type RatingMap = Record<string, { avg: number; count: number }>;
+
+export const fetchRatings = async (): Promise<RatingMap> => {
+  if (!supabase) return {};
+  const { data, error } = await supabase.from('product_ratings').select('product_id,avg_rating,review_count');
+  if (error) fail(error);
+  const map: RatingMap = {};
+  (data as { product_id: string; avg_rating: number; review_count: number }[]).forEach(r => {
+    map[r.product_id] = { avg: Number(r.avg_rating), count: Number(r.review_count) };
+  });
+  return map;
+};
+
+/* ---------------- Mijoz: buyurtma holatini kuzatish ---------------- */
+const MY_ORDERS_KEY = 'fortex_my_orders';
+export interface MyOrderRef { id: string; phone: string; date: string; total: number }
+
+export const getMyOrders = (): MyOrderRef[] => {
+  try { return JSON.parse(localStorage.getItem(MY_ORDERS_KEY) || '[]'); } catch { return []; }
+};
+export const rememberMyOrder = (ref: MyOrderRef) => {
+  try {
+    const list = [ref, ...getMyOrders().filter(o => o.id !== ref.id)].slice(0, 20);
+    localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(list));
+  } catch { /* e'tiborsiz */ }
+};
+
+export const getOrderStatus = async (orderId: string, phone: string): Promise<OrderStatusInfo | null> => {
+  if (!supabase) {
+    const digits = (x: string) => x.replace(/\D/g, '').slice(-9);
+    const o = local.getOrders().find(x => x.id === orderId.trim() && digits(x.phone) === digits(phone));
+    return o ? { orderId: o.id, status: o.status, total: o.totalAmount, createdAt: o.date, itemsCount: o.items.reduce((a, i) => a + i.quantity, 0) } : null;
+  }
+  const { data, error } = await supabase.rpc('get_order_status', { p_order_id: orderId.trim(), p_phone: phone });
+  if (error) fail(error);
+  const r = (data as { order_id: string; status: Order['status']; total: number; created_at: string; items_count: number }[])[0];
+  return r ? { orderId: r.order_id, status: r.status, total: Number(r.total), createdAt: r.created_at, itemsCount: r.items_count } : null;
+};
+
+/* ---------------- Admin: servisga yozilishlar ---------------- */
+type BookingRow = { id: string; name: string; phone: string; car_model: string; service_type: string; date: string; status: BookingRecord['status']; created_at: string };
+
+export const fetchBookings = async (): Promise<BookingRecord[]> => {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('bookings').select('*').order('created_at', { ascending: false }).limit(1000);
+  if (error) fail(error);
+  return (data as BookingRow[]).map(b => ({ id: b.id, name: b.name, phone: b.phone, carModel: b.car_model, serviceType: b.service_type, date: b.date, status: b.status, createdAt: b.created_at }));
+};
+
+export const updateBookingStatus = async (id: string, status: BookingRecord['status']) => {
+  if (!supabase) return;
+  const { error } = await supabase.from('bookings').update({ status }).eq('id', id);
+  if (error) fail(error);
+};
+
+export const deleteBooking = async (id: string) => {
+  if (!supabase) return;
+  const { error } = await supabase.from('bookings').delete().eq('id', id);
+  if (error) fail(error);
+};
+
+/* ---------------- Admin: izohlarni boshqarish ---------------- */
+type ReviewAdminRow = { id: string; product_id: string; user_name: string; rating: number; comment: string; approved: boolean; created_at: string; products: { name: string } | null };
+
+export const fetchAllReviews = async (): Promise<ReviewRecord[]> => {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('reviews').select('id,product_id,user_name,rating,comment,approved,created_at,products(name)')
+    .order('created_at', { ascending: false }).limit(1000);
+  if (error) fail(error);
+  return (data as unknown as ReviewAdminRow[]).map(r => ({
+    id: r.id, productId: r.product_id, productName: r.products?.name ?? r.product_id, userName: r.user_name,
+    rating: r.rating, comment: r.comment, approved: r.approved, createdAt: r.created_at,
+  }));
+};
+
+export const setReviewApproved = async (id: string, approved: boolean) => {
+  if (!supabase) return;
+  const { error } = await supabase.from('reviews').update({ approved }).eq('id', id);
+  if (error) fail(error);
+};
+
+export const deleteReview = async (id: string) => {
+  if (!supabase) return;
+  const { error } = await supabase.from('reviews').delete().eq('id', id);
+  if (error) fail(error);
 };

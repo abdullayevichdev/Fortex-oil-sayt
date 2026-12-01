@@ -1,11 +1,12 @@
 import React from 'react';
-import { MapPin, Phone, Mail, Send, Instagram, ArrowRight } from 'lucide-react';
-import { COMPANY_INFO } from '../types';
+import { MapPin, Phone, Mail, Send, Instagram, ArrowRight, Clock, PackageSearch } from 'lucide-react';
+import { useSettings, telHref } from '../contexts/SettingsContext';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const Footer: React.FC = () => {
   const { t } = useLanguage();
+  const COMPANY_INFO = useSettings();
 
   return (
     <footer className="relative mt-10 px-3 sm:px-4 pb-4">
@@ -44,7 +45,7 @@ const Footer: React.FC = () => {
                       <Phone size={18} className="text-emerald-400" />
                     </span>
                     <a
-                      href={`tel:${COMPANY_INFO.phone.replace(/\s/g, '')}`}
+                      href={telHref(COMPANY_INFO.phone)}
                       className="hover:text-white transition-all duration-300 font-bold text-lg text-slate-200"
                     >
                       {COMPANY_INFO.phone}
@@ -56,6 +57,14 @@ const Footer: React.FC = () => {
                     </span>
                     <a href={`mailto:${COMPANY_INFO.email}`} className="hover:text-white transition">{COMPANY_INFO.email}</a>
                   </li>
+                  {COMPANY_INFO.working_hours && (
+                    <li className="flex items-center group">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/5 border border-white/10 mr-3">
+                        <Clock size={18} className="text-amber-300" />
+                      </span>
+                      <span>{COMPANY_INFO.working_hours}</span>
+                    </li>
+                  )}
                 </ul>
               </div>
 
@@ -76,9 +85,10 @@ const Footer: React.FC = () => {
 
             <div className="border-t border-white/10 pt-7 flex flex-col md:flex-row justify-between items-center gap-4 text-sm">
               <p>© {new Date().getFullYear()} {t('footer_rights')}</p>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap justify-center gap-1">
                 <Link to="/" className="px-3 py-1.5 rounded-full hover:text-white hover:bg-white/5 transition">{t('home')}</Link>
                 <Link to="/products" className="px-3 py-1.5 rounded-full hover:text-white hover:bg-white/5 transition">{t('products')}</Link>
+                <Link to="/track" className="px-3 py-1.5 rounded-full hover:text-white hover:bg-white/5 transition inline-flex items-center gap-1"><PackageSearch size={14} />{t('track_title')}</Link>
                 <Link to="/admin" className="px-3 py-1.5 rounded-full hover:text-white hover:bg-white/5 transition">{t('admin')}</Link>
               </div>
             </div>

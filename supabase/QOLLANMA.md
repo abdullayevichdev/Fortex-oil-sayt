@@ -28,7 +28,7 @@ Supabase sozlanmaguncha sayt avvalgidek (brauzer xotirasi bilan) ishlayveradi.
 
 **Create new project** → 1–2 daqiqa kuting.
 
-## 2. Bazani yaratish (2 ta SQL fayl)
+## 2. Bazani yaratish (3 ta SQL fayl)
 
 Chap menyudan **SQL Editor** → **New query**.
 
@@ -36,6 +36,9 @@ Chap menyudan **SQL Editor** → **New query**.
 2. Yana **New query** → [`02_seed.sql`](./02_seed.sql) → **Run**. Shu bilan 37 ta mahsulot bazaga qo'shiladi.
 
 Tekshirish: chap menyu → **Table Editor** → `products` jadvalida 37 ta qator bo'lishi kerak.
+
+3. Yana **New query** → [`04_realtime_va_sozlamalar.sql`](./04_realtime_va_sozlamalar.sql) → **Run**.
+   Bu fayl sayt sozlamalari (aloqa, karta, nishonlar), haqiqiy reytinglar va mijoz uchun buyurtmani kuzatish funksiyasini qo'shadi.
 
 > Ikkala faylni qayta ishga tushirish ham xavfsiz: mavjud ma'lumotlar buzilmaydi.
 
@@ -98,3 +101,4 @@ Shu bilan birga hostingdagi **`VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_IDS
 | `01_schema.sql` | jadvallar, xavfsizlik (RLS), buyurtma funksiyasi, Telegram triggerlari, Storage, Realtime |
 | `02_seed.sql` | 37 ta boshlang'ich mahsulot (`node scripts/generate-seed.mjs` bilan `data.ts` dan yaratiladi) |
 | `03_admin_va_telegram.sql` | sizni admin qilish va Telegram sozlamalari |
+| `04_realtime_va_sozlamalar.sql` | sayt sozlamalari, reytinglar, buyurtmani kuzatish |
