@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { CartItem, Order, COMPANY_INFO } from '../types';
-import { Trash2, Plus, Minus, CheckCircle, CreditCard, Banknote, ShoppingBag, ArrowLeft, Loader2 } from 'lucide-react';
-import { saveOrder } from '../services/storage';
-import { sendOrderToTelegram } from '../services/telegram';
+import { Trash2, Plus, Minus, CheckCircle, CreditCard, Banknote, ShoppingBag, ArrowLeft, Loader2, AlertTriangle } from 'lucide-react';
+import { placeOrder } from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Link } from 'react-router-dom';
 import jsPDF from 'jspdf';
@@ -22,42 +21,37 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
   });
   const [orderComplete, setOrderComplete] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const { t } = useLanguage();
 
   const totalAmount = cart.reduce((sum, item) => sum + (item.selectedPrice * item.quantity), 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-
-    const newOrder: Order = {
-      id: `ORD-${Date.now()}`,
-      customerName: formData.fullName,
-      phone: formData.phone,
-      paymentMethod: formData.paymentMethod,
-      items: cart,
-      totalAmount,
-      status: 'Pending',
-      date: new Date().toISOString()
-    };
-
-    // 1. Admin panel uchun saqlash. Xotira xatosi buyurtmani Telegramga yuborishni to'xtatmasin.
-    try {
-      saveOrder(newOrder);
-    } catch (err) {
-      console.error('Buyurtmani brauzerga saqlab bo\'lmadi:', err);
+    if (isSubmitting) return;
+    setSubmitError('');
+    if (formData.phone.replace(/\D/g, '').length < 12) {
+      setSubmitError("Telefon raqamni to'liq kiriting: +998 XX XXX XX XX");
+      return;
     }
-
-    // 2. Generate PDF Receipt
-    generatePDF(newOrder);
-
-    // 3. Send to Telegram Bot
-    await sendOrderToTelegram(newOrder);
-
-    // 4. Finish
-    setOrderComplete(newOrder.id);
-    clearCart();
-    setIsSubmitting(false);
+    setIsSubmitting(true);
+    try {
+      // Supabase rejimida narx va qoldiq serverda tekshiriladi, Telegram xabari serverdan ketadi
+      const order = await placeOrder({
+        customerName: formData.fullName.trim(),
+        phone: formData.phone,
+        paymentMethod: formData.paymentMethod,
+        items: cart,
+      });
+      generatePDF(order);
+      setOrderComplete(order.id);
+      clearCart();
+    } catch (err: any) {
+      console.error('Buyurtma xatosi:', err);
+      setSubmitError(err?.message || "Buyurtmani yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -294,6 +288,12 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
                       <p className="font-mono text-lg sm:text-xl tracking-wider sm:tracking-widest font-bold whitespace-nowrap">{COMPANY_INFO.card}</p>
                       <p className="text-xs mt-3 text-white/50">{t('cart_card_desc')}</p>
                     </div>
+                  </div>
+                )}
+
+                {submitError && (
+                  <div role="alert" className="flex items-start gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm font-medium text-red-700 dark:text-red-300 animate-scale-in">
+                    <AlertTriangle size={18} className="shrink-0 mt-0.5" /> {submitError}
                   </div>
                 )}
 

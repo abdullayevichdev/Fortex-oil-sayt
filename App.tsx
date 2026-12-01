@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Product, CartItem } from './types';
-import { getProducts, subscribeStore } from './services/storage';
+import { getCachedProducts, fetchProducts, subscribe } from './services/api';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -14,7 +14,8 @@ import { ThemeProvider } from './contexts/ThemeContext';
 
 const Layout: React.FC = () => {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(() => getCachedProducts());
+  const [productsLoading, setProductsLoading] = useState(true);
   const location = useLocation();
 
   // Hide Navbar and Footer if current path starts with /admin
@@ -34,26 +35,34 @@ const Layout: React.FC = () => {
     });
 
   useEffect(() => {
-    const prods = getProducts();
-    setProducts(prods);
+    let alive = true;
 
+    // Savat: avval saqlangan holat, keyin mahsulotlar yuklangach moslanadi
     let saved: CartItem[] = [];
     try { saved = JSON.parse(sessionStorage.getItem('cart') || '[]'); } catch { saved = []; }
-    const synced = syncCart(saved, prods);
-    setCart(synced);
-    sessionStorage.setItem('cart', JSON.stringify(synced));
+    setCart(saved);
 
-    // Real-time: admin panelda mahsulot o'zgarsa, do'kon va savat darhol yangilanadi
-    return subscribeStore(change => {
-      if (change.kind !== 'products') return;
-      const next = getProducts();
-      setProducts(next);
-      setCart(prev => {
-        const c = syncCart(prev, next);
-        sessionStorage.setItem('cart', JSON.stringify(c));
-        return c;
-      });
-    });
+    const load = async () => {
+      try {
+        const next = await fetchProducts();
+        if (!alive) return;
+        setProducts(next);
+        setCart(prev => {
+          const c = syncCart(prev, next);
+          sessionStorage.setItem('cart', JSON.stringify(c));
+          return c;
+        });
+      } catch (e) {
+        console.error("Mahsulotlarni yuklab bo'lmadi:", e);
+      } finally {
+        if (alive) setProductsLoading(false);
+      }
+    };
+    load();
+
+    // Real-time: admin mahsulotni o'zgartirsa, do'kon va savat darhol yangilanadi (Supabase'da — barcha qurilmalarda)
+    const unsubscribe = subscribe(change => { if (change.kind === 'products') load(); });
+    return () => { alive = false; unsubscribe(); };
   }, []);
 
   const addToCart = (product: Product, selectedLiter?: string) => {
@@ -107,7 +116,7 @@ const Layout: React.FC = () => {
       <main key={location.pathname} className="page-enter relative z-10 flex-grow w-full max-w-full">
         <Routes>
           <Route path="/" element={<Home products={products} addToCart={addToCart} />} />
-          <Route path="/products" element={<Products products={products} addToCart={addToCart} />} />
+          <Route path="/products" element={<Products products={products} loading={productsLoading && products.length === 0} addToCart={addToCart} />} />
           <Route path="/cart" element={<Cart cart={cart} updateQuantity={updateCartQuantity} clearCart={clearCart} />} />
           <Route path="/admin" element={<Admin />} />
         </Routes>

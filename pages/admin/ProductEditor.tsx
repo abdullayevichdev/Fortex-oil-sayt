@@ -3,14 +3,15 @@ import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, Image as ImageIcon, Save, Eye, ChevronDown, Tag, Upload, Link2, AlertTriangle } from 'lucide-react';
 import { Product, CATEGORIES } from '../../types';
 import ProductCard from '../../components/ProductCard';
-import { handleImageError, imgSrc, compressImageFile, normalizeLiter } from '../../utils/image';
+import { handleImageError, imgSrc, normalizeLiter } from '../../utils/image';
+import { uploadProductImage, backendName } from '../../services/api';
 import { ConfirmDialog } from './ui';
 
 interface Props {
   product: Product | null;      // null = yopiq
   isNew: boolean;
   onClose: () => void;
-  onSave: (p: Product) => void;
+  onSave: (p: Product) => unknown | Promise<unknown>;
   existing: Product[];           // nom takrorlanishini tekshirish uchun
 }
 
@@ -90,7 +91,7 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
     setImgError('');
     setImgBusy(true);
     try {
-      const data = await compressImageFile(file);
+      const data = await uploadProductImage(file); // Supabase: Storage'ga yuklanadi; lokal: data-URL
       setForm(f => (f ? { ...f, image_url: data } : f));
     } catch (e: any) {
       setImgError(e?.message || "Rasmni yuklab bo'lmadi");
@@ -113,10 +114,13 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
     seo: { title: form.seo?.title || form.name.trim(), meta_description: form.seo?.meta_description || form.description.slice(0, 150) },
   }), [form, variants]);
 
-  const submit = () => {
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    if (saving) return;
     setTouched(true);
     if (!valid || !built) return;
-    onSave(built);
+    setSaving(true);
+    try { await onSave(built); } finally { setSaving(false); }
   };
 
   const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
@@ -222,7 +226,7 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
                       />
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {isDataImg ? `Qurilmadan yuklangan rasm · ~${imgKb} KB (600px gacha siqildi)` : 'Rasmni bu yerga sudrab tashlashingiz ham mumkin. JPG, PNG yoki WebP.'}
+                      {isDataImg ? `Qurilmadan yuklangan rasm · ~${imgKb} KB (600px gacha siqildi)` : form.image_url.includes('/storage/v1/object/public/') ? 'Rasm Supabase Storage\'da saqlangan' : backendName === 'supabase' ? 'Rasm Supabase Storage\'ga yuklanadi. Sudrab tashlash ham mumkin.' : 'Rasmni bu yerga sudrab tashlashingiz ham mumkin. JPG, PNG yoki WebP.'}
                     </p>
                     {imgError && <p className="text-xs text-red-500">{imgError}</p>}
                   </div>
@@ -297,8 +301,8 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
         {/* Pastki panel */}
         <footer className="flex items-center justify-end gap-2 px-5 sm:px-7 py-4 border-t border-slate-900/5 dark:border-white/10">
           <button onClick={requestClose} className="btn-glass px-5 py-3 rounded-2xl font-bold text-slate-700 dark:text-white">Bekor qilish</button>
-          <button onClick={submit} className="btn-glow px-6 py-3 rounded-2xl font-bold flex items-center gap-2" disabled={touched && !valid}>
-            <Save size={17} /> {isNew ? 'Qo\'shish' : 'Saqlash'}
+          <button onClick={submit} className="btn-glow px-6 py-3 rounded-2xl font-bold flex items-center gap-2" disabled={saving || imgBusy || (touched && !valid)}>
+            {saving ? <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Save size={17} />} {saving ? 'Saqlanmoqda…' : isNew ? 'Qo\'shish' : 'Saqlash'}
           </button>
         </footer>
       </div>
