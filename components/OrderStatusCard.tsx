@@ -13,7 +13,7 @@ const COLOR = { Pending: '#fbb315', Accepted: '#3b82f6', Ready: '#0aac23', Cance
  * (Mijoz buyurtmalar jadvalini to'g'ridan-to'g'ri ko'ra olmaydi — faqat ID + telefon bilan o'z buyurtmasini.)
  */
 const OrderStatusCard: React.FC<{ orderId: string; phone: string; compact?: boolean; onMissing?: () => void }> = ({ orderId, phone, compact, onMissing }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [info, setInfo] = useState<OrderStatusInfo | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
@@ -74,7 +74,7 @@ const OrderStatusCard: React.FC<{ orderId: string; phone: string; compact?: bool
 
       <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
         <span className="inline-flex items-center gap-1.5"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>{t('track_live')}</span>
-        <button onClick={check} className="inline-flex items-center gap-1 hover:text-blue-500 transition" aria-label="Yangilash">
+        <button onClick={check} className="inline-flex items-center gap-1 hover:text-blue-500 transition" aria-label={t('refresh')}>
           <RefreshCw size={12} /> {checkedAt?.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
         </button>
       </div>

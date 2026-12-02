@@ -90,8 +90,8 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
             {/* Language Switcher */}
             <button
               onClick={() => setLanguage(language === 'uz' ? 'ru' : 'uz')}
-              className="hidden md:flex items-center gap-1.5 h-10 px-3 rounded-full text-[13px] font-bold text-white/80 hover:text-white hover:bg-white/10 transition"
-              aria-label="Til"
+              className="flex items-center gap-1 md:gap-1.5 h-11 md:h-10 px-2.5 md:px-3 rounded-full text-[13px] font-bold text-white/80 hover:text-white bg-white/10 md:bg-transparent hover:bg-white/15 md:hover:bg-white/10 transition"
+              aria-label={t('aria_language')}
             >
               <Globe size={16} />
               <span>{language.toUpperCase()}</span>
@@ -101,7 +101,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
             <button
               onClick={toggleTheme}
               className="hidden md:flex h-10 w-10 items-center justify-center rounded-full text-white/80 hover:text-yellow-300 hover:bg-white/10 transition"
-              aria-label="Mavzu"
+              aria-label={t('aria_theme')}
             >
               <span key={theme} className="animate-scale-in">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</span>
             </button>
@@ -122,7 +122,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
             <button
               className="md:hidden flex h-11 w-11 items-center justify-center rounded-full text-white bg-white/10 hover:bg-white/20 transition"
               onClick={() => setIsOpen(!isOpen)}
-              aria-label="Menu"
+              aria-label={t('aria_menu')}
             >
               <span key={String(isOpen)} className="animate-scale-in">{isOpen ? <X size={22} /> : <Menu size={22} />}</span>
             </button>

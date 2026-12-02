@@ -10,18 +10,24 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    const [language, setLanguageState] = useState<Language>('uz');
-
-    useEffect(() => {
-        const savedLang = localStorage.getItem('language') as Language;
-        if (savedLang && (savedLang === 'uz' || savedLang === 'ru')) {
-            setLanguageState(savedLang);
+    // Saqlangan til birinchi chizishdayoq qo'llanadi (avval o'zbekcha chiqib, keyin almashib qolmaydi)
+    const [language, setLanguageState] = useState<Language>(() => {
+        try {
+            const saved = localStorage.getItem('language');
+            return saved === 'ru' || saved === 'uz' ? saved : 'uz';
+        } catch {
+            return 'uz';
         }
-    }, []);
+    });
+
+    // Brauzer va ekran o'quvchilar uchun sahifa tili
+    useEffect(() => {
+        document.documentElement.lang = language === 'ru' ? 'ru' : 'uz';
+    }, [language]);
 
     const setLanguage = (lang: Language) => {
         setLanguageState(lang);
-        localStorage.setItem('language', lang);
+        try { localStorage.setItem('language', lang); } catch { /* maxfiy rejim — faqat shu sessiyada */ }
     };
 
     const t = (key: TranslationKey, params?: Record<string, string>) => {

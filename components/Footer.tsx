@@ -3,9 +3,10 @@ import { MapPin, Phone, Mail, Send, Instagram, ArrowRight, Clock, PackageSearch 
 import { useSettings, telHref } from '../contexts/SettingsContext';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
+import { settingText } from '../utils/i18n';
 
 const Footer: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const COMPANY_INFO = useSettings();
 
   return (
@@ -38,7 +39,7 @@ const Footer: React.FC = () => {
                     <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/5 border border-white/10 mr-3 group-hover:bg-blue-500/20 group-hover:border-blue-400/40 transition">
                       <MapPin size={18} className="text-blue-400" />
                     </span>
-                    <span>{COMPANY_INFO.address}</span>
+                    <span>{settingText(COMPANY_INFO.address, language)}</span>
                   </li>
                   <li className="flex items-center group">
                     <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/5 border border-white/10 mr-3 group-hover:bg-emerald-500/20 group-hover:border-emerald-400/40 group-hover:shadow-[0_0_20px_rgba(16,185,129,0.4)] transition">
@@ -62,7 +63,7 @@ const Footer: React.FC = () => {
                       <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/5 border border-white/10 mr-3">
                         <Clock size={18} className="text-amber-300" />
                       </span>
-                      <span>{COMPANY_INFO.working_hours}</span>
+                      <span>{settingText(COMPANY_INFO.working_hours, language)}</span>
                     </li>
                   )}
                 </ul>

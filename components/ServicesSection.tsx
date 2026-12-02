@@ -3,6 +3,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { Calendar, Clock, Car, User, Phone, CheckCircle, ShieldCheck, Zap, Loader2 } from 'lucide-react';
 import { createBooking } from '../services/api';
 import { useSettings } from '../contexts/SettingsContext';
+import { settingText } from '../utils/i18n';
 
 interface BookingForm {
     name: string;
@@ -14,7 +15,7 @@ interface BookingForm {
 
 // Bosh sahifaga ko'chirilgan "Xizmatlar" bo'limi (avvalgi alohida sahifa o'rniga)
 const ServicesSection: React.FC = () => {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const settings = useSettings();
     const [formData, setFormData] = useState<BookingForm>({
         name: '',
@@ -66,7 +67,7 @@ const ServicesSection: React.FC = () => {
             setFormData({ name: '', phone: '+998 ', carModel: '', serviceType: 'oil_filter_change', date: '' });
         } catch (error) {
             console.error('Booking failed:', error);
-            alert(`Xatolik yuz berdi: ${(error as Error)?.message || ''}\nIltimos, qaytadan urinib ko'ring.`);
+            alert(`${t('error_prefix')}: ${(error as Error)?.message || ''}\n${t('error_retry')}`);
         } finally {
             setIsSubmitting(false);
         }
@@ -243,7 +244,7 @@ const ServicesSection: React.FC = () => {
                                     <source srcSet="/service-mechanic.webp" type="image/webp" />
                                     <img
                                         src="/service-mechanic.jpg"
-                                        alt="Fortex servis ustasi dvigatel ustida ishlamoqda"
+                                        alt={t('serv_img_alt')}
                                         loading="lazy"
                                         decoding="async"
                                         className="absolute inset-0 w-full h-full object-cover object-[40%_30%] transition-transform duration-[2.5s] ease-out group-hover/photo:scale-105"
@@ -257,7 +258,7 @@ const ServicesSection: React.FC = () => {
                                     <div className="absolute top-5 right-5 flex flex-col items-end gap-2">
                                         {settings.service_badges.slice(0, -1).slice(0, 3).map((b, i) => (
                                             <span key={b + i} className="glass-dark animate-float rounded-full px-3.5 py-2 text-xs font-bold text-white flex items-center gap-2" style={{ animationDelay: `${-i * 2}s` }}>
-                                                <span className="eyebrow-dot text-emerald-300"></span>{b}
+                                                <span className="eyebrow-dot text-emerald-300"></span>{settingText(b, language)}
                                             </span>
                                         ))}
                                     </div>
@@ -268,12 +269,12 @@ const ServicesSection: React.FC = () => {
                                     <p className="font-bold text-xl leading-snug tracking-tight">{t('serv_title')}</p>
                                     {settings.service_badges.length > 0 && (
                                         <div className="mt-3 flex items-center gap-2 text-sm text-white/75">
-                                            <ShieldCheck size={16} className="text-emerald-300 shrink-0" />{settings.service_badges[settings.service_badges.length - 1]}
+                                            <ShieldCheck size={16} className="text-emerald-300 shrink-0" />{settingText(settings.service_badges[settings.service_badges.length - 1], language)}
                                         </div>
                                     )}
                                     {settings.working_hours && (
                                         <div className="mt-1.5 flex items-center gap-2 text-sm text-white/75">
-                                            <Clock size={16} className="text-cyan-300 shrink-0" />{settings.working_hours}
+                                            <Clock size={16} className="text-cyan-300 shrink-0" />{settingText(settings.working_hours, language)}
                                         </div>
                                     )}
                                 </div>

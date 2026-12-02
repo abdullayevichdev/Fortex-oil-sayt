@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Plus, Edit3, Copy, Trash2, Download, LayoutGrid, List, ChevronDown, AlertTriangle, Package, Minus } from 'lucide-react';
+import { categoryLabel } from '../../utils/i18n';
 import { Product, CATEGORIES } from '../../types';
 import { handleImageError, imgSrc } from '../../utils/image';
 import { fmt, fmtUZS, downloadCSV, Segmented, EmptyState, ConfirmDialog, totalStock, LOW_STOCK } from './ui';
@@ -114,7 +115,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
           <div className="relative min-w-0">
             <select className="field appearance-none pl-4 pr-9 py-2.5 text-sm font-semibold cursor-pointer truncate" value={cat} onChange={e => setCat(e.target.value)}>
               <option value="all">Barcha kategoriyalar</option>
-              {Object.values(CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
+              {Object.values(CATEGORIES).map(c => <option key={c} value={c}>{categoryLabel(c, 'uz')}</option>)}
             </select>
             <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>

@@ -31,7 +31,7 @@ type ProductRow = {
 const rowToProduct = (r: ProductRow): Product => ({
   id: r.id, name: r.name, category: r.category, liters: r.liters ?? [], price_uzs: (r.price_uzs ?? []).map(Number),
   stock: r.stock ?? undefined, image_url: r.image_url ?? '', description: r.description ?? '', tags: r.tags ?? [],
-  seo: { title: r.seo?.title ?? '', meta_description: r.seo?.meta_description ?? '' }, sales: r.sales ?? 0,
+  seo: { ...(r.seo || {}), title: r.seo?.title ?? '', meta_description: r.seo?.meta_description ?? '' }, sales: r.sales ?? 0,
 });
 
 const productToRow = (p: Product) => ({

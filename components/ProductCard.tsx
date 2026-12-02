@@ -5,6 +5,7 @@ import { isSoldOut, LOW_STOCK_LIMIT } from '../utils/stock';
 import { fitsOf } from '../utils/fits';
 import { handleImageError, imgSrc } from '../utils/image';
 import { useLanguage } from '../contexts/LanguageContext';
+import { categoryLabel, productName, fitLabel } from '../utils/i18n';
 
 interface ProductCardProps {
   product: Product;
@@ -13,7 +14,7 @@ interface ProductCardProps {
 }
 
 const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewDetails }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const soldOut = isSoldOut(product);
   const totalLeft = product.stock?.length ? product.stock.reduce((a, b) => a + (Number(b) || 0), 0) : null;
   return (
@@ -24,7 +25,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
         <span className="product-halo"></span>
         <img
           src={imgSrc(product.image_url)}
-          alt={product.name}
+          alt={productName(product, language)}
           onError={handleImageError}
           loading="lazy"
           className="relative max-h-full max-w-full object-contain drop-shadow-[0_18px_20px_rgba(15,23,42,0.25)] transition duration-700 ease-out group-hover:scale-110 group-hover:-rotate-3 mix-blend-multiply"
@@ -52,18 +53,18 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
       <div className="px-3 pb-3 pt-2 sm:px-5 sm:pb-5 sm:pt-3 flex flex-col flex-grow">
         <div className="text-[9px] sm:text-[11px] font-bold text-blue-600 dark:text-blue-400 mb-1.5 sm:mb-2 uppercase tracking-[0.12em] sm:tracking-[0.14em] flex items-center truncate">
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mr-2 shadow-[0_0_8px_rgba(59,130,246,0.9)]"></span>
-          {product.category}
+          {categoryLabel(product.category, language)}
         </div>
 
         <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-lg mb-2 sm:mb-3 line-clamp-2 leading-tight tracking-tight cursor-pointer" onClick={() => onViewDetails(product)}>
-          {product.name}
+          {productName(product, language)}
         </h3>
 
         {/* Mos avtomobillar (filtrlar uchun) */}
         {fitsOf(product).length > 0 && (
           <p className="-mt-1 mb-2 flex items-start gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300" title={t('fits_label')}>
             <Car size={13} className="shrink-0 mt-px text-blue-500" />
-            <span className="line-clamp-2">{fitsOf(product).join(' · ')}</span>
+            <span className="line-clamp-2">{fitsOf(product).map(f => fitLabel(f, language)).join(' · ')}</span>
           </p>
         )}
 
@@ -104,9 +105,10 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
             <button
               onClick={() => onAddToCart(product)}
               disabled={soldOut}
-              className="btn-glow flex items-center justify-center py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold"
+              className="btn-glow min-w-0 flex items-center justify-center py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap"
+              aria-label={soldOut ? t('stock_out') : t('add_to_cart')}
             >
-              <ShoppingCart size={16} className="mr-1.5 sm:mr-2 shrink-0" /> {soldOut ? t('stock_out') : t('add_to_cart_short')}
+              <ShoppingCart size={16} className="mr-1.5 sm:mr-2 shrink-0" /><span className="truncate">{soldOut ? t('stock_out') : t('add_to_cart_short')}</span>
             </button>
           </div>
         </div>

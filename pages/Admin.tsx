@@ -20,6 +20,8 @@ import ReviewsManager from './admin/ReviewsManager';
 import SettingsManager from './admin/SettingsManager';
 import ProductEditor, { blankProduct } from './admin/ProductEditor';
 import { ToastProvider, useToast, ConfirmDialog, fmt, fmtUZS, STATUS_META, STATUS_ORDER } from './admin/ui';
+import { useLanguage } from '../contexts/LanguageContext';
+import { serverError } from '../utils/i18n';
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'bookings' | 'reviews' | 'settings';
 
@@ -31,6 +33,7 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
   const emailMode = adminLoginMode === 'email';
+  const { t, language } = useLanguage();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +44,7 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
       await adminSignIn(email, password);
       onOk();
     } catch (err) {
-      setError((err as Error).message);
+      setError(serverError((err as Error).message, language));
       setShake(true);
       setTimeout(() => setShake(false), 600);
     } finally {
@@ -65,7 +68,7 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
           </div>
         </div>
         <h2 className="text-3xl font-black text-center mb-2 text-white tracking-tight">Admin Panel</h2>
-        <p className="text-center text-white/50 mb-8 text-sm">{emailMode ? "Admin email va parolingiz bilan kiring" : "Tizimga kirish uchun maxsus kodni kiriting"}</p>
+        <p className="text-center text-white/50 mb-8 text-sm">{emailMode ? t('login_desc_email') : t('login_desc_code')}</p>
 
         <form onSubmit={submit} className="space-y-3">
           {emailMode ? (
@@ -77,7 +80,7 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
               </div>
               <div className="relative">
                 <KeyRound size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
-                <input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Parol"
+                <input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('login_password')}
                   className="w-full bg-white/5 border border-white/10 text-white pl-11 pr-4 py-3.5 rounded-2xl outline-none transition placeholder-white/30 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2)]" />
               </div>
             </>
@@ -86,17 +89,17 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Kirish kodi"
+              placeholder={t('login_code')}
               className={`w-full bg-white/5 border text-white p-4 rounded-2xl text-center text-2xl tracking-[1em] outline-none transition placeholder-white/25 placeholder:tracking-normal placeholder:text-base ${error ? 'border-red-400/80 shadow-[0_0_0_4px_rgba(239,68,68,0.2)]' : 'border-white/10 focus:border-blue-400/70 focus:shadow-[0_0_0_4px_rgba(59,130,246,0.2),0_0_30px_rgba(59,130,246,0.3)]'}`}
               autoFocus
             />
           )}
           <p role="alert" className={`text-center text-xs text-red-300 min-h-5 transition-opacity ${error ? 'opacity-100' : 'opacity-0'}`}>{error || ' '}</p>
           <button disabled={busy} className="btn-glow w-full py-4 rounded-2xl font-bold flex items-center justify-center gap-2">
-            {busy && <Loader2 size={18} className="animate-spin" />} Tizimga Kirish
+            {busy && <Loader2 size={18} className="animate-spin" />} {t('login_btn')}
           </button>
         </form>
-        <Link to="/" className="mt-6 flex items-center justify-center gap-1.5 text-sm text-white/50 hover:text-white transition"><Home size={14} /> Saytga qaytish</Link>
+        <Link to="/" className="mt-6 flex items-center justify-center gap-1.5 text-sm text-white/50 hover:text-white transition"><Home size={14} /> {t('login_back')}</Link>
       </div>
     </div>
   );

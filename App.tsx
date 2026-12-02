@@ -17,6 +17,7 @@ import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { ToastProvider } from './pages/admin/ui';
+import { productName, literLabel } from './utils/i18n';
 
 const Layout: React.FC = () => {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -44,7 +45,7 @@ const Layout: React.FC = () => {
     });
 
   const { push } = useToast();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [ratings, setRatings] = useState<RatingMap>({});
 
   // Mahsulotlarga haqiqiy reytinglarni qo'shish (izohlardan hisoblanadi)
@@ -98,7 +99,7 @@ const Layout: React.FC = () => {
 
     // Omborda yetarli bo'lmasa — qo'shilmaydi
     if (left !== null && inCart + 1 > left) {
-      push({ kind: 'warning', title: left === 0 ? t('stock_out') : t('cart_stock_limit', { n: String(left) }), desc: `${product.name} (${liter})` });
+      push({ kind: 'warning', title: left === 0 ? t('stock_out') : t('cart_stock_limit', { n: String(left) }), desc: `${productName(product, language)} (${literLabel(liter, language)})` });
       return;
     }
 
@@ -110,7 +111,7 @@ const Layout: React.FC = () => {
       sessionStorage.setItem('cart', JSON.stringify(newCart));
       return newCart;
     });
-    push({ kind: 'success', title: t('cart_added'), desc: `${product.name} · ${liter}` });
+    push({ kind: 'success', title: t('cart_added'), desc: `${productName(product, language)} · ${literLabel(liter, language)}` });
   };
 
   const updateCartQuantity = (productId: string, liter: string, delta: number) => {
@@ -118,7 +119,7 @@ const Layout: React.FC = () => {
     if (item && delta > 0) {
       const left = stockOf(item.product, liter);
       if (left !== null && item.quantity + delta > left) {
-        push({ kind: 'warning', title: t('cart_stock_limit', { n: String(left) }), desc: `${item.product.name} (${liter})` });
+        push({ kind: 'warning', title: t('cart_stock_limit', { n: String(left) }), desc: `${productName(item.product, language)} (${literLabel(liter, language)})` });
         return;
       }
     }

@@ -11,6 +11,9 @@ export interface Product {
   seo: {
     title: string;
     meta_description: string;
+    /** Ruscha nom va tavsif (bo'sh bo'lsa katalogdagi tarjima ishlatiladi) */
+    name_ru?: string;
+    description_ru?: string;
   };
   reviews?: Review[];
   rating?: number;
