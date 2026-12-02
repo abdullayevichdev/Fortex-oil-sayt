@@ -5,6 +5,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { handleImageError, imgSrc } from '../utils/image';
 import { isSoldOut } from '../utils/stock';
 import { fitsCar } from '../utils/fits';
+import { categoryLabel, productName } from '../utils/i18n';
 
 interface OilSelectorProps {
     products: Product[];
@@ -180,7 +181,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
     const [model, setModel] = useState('');
     const [results, setResults] = useState<Product[]>([]);
     const [loading, setLoading] = useState(false);
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
 
     const [searched, setSearched] = useState(false);
     const [filterResults, setFilterResults] = useState<Product[]>([]);
@@ -191,9 +192,9 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
         setLoading(true);
         const viscosity = RECOMMENDATIONS[model];
         const has = (p: Product, v: string) => p.name.toUpperCase().includes(v.toUpperCase());
-        let matches = viscosity ? products.filter(p => p.category !== 'Oil Filter' && has(p, viscosity)) : [];
+        let matches = viscosity ? products.filter(p => !p.category.endsWith('Filter') && has(p, viscosity)) : [];
         // Shu avtomobilga mos moy filtri (mahsulotdagi "mos avtomobillar" ro'yxati bo'yicha)
-        setFilterResults(products.filter(p => p.category === 'Oil Filter' && !isSoldOut(p) && fitsCar(p, brand, model)));
+        setFilterResults(products.filter(p => p.category.endsWith('Filter') && !isSoldOut(p) && fitsCar(p, brand, model)));
         // 0W-20 topilmasa — eng yaqin muqobil 5W-30
         if (matches.length === 0 && viscosity === '0W-20') matches = products.filter(p => has(p, '5W-30'));
         // Avval omborda borlari, keyin ko'p sotilganlari
@@ -209,11 +210,11 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
         <div key={result.id} className="glass spotlight group rounded-3xl p-4 sm:p-5 flex items-center gap-4 transition-all duration-500 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: `${i * 0.08}s` }}>
                                         <div className="relative w-20 h-20 bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 rounded-2xl p-2 flex-shrink-0 overflow-hidden flex items-center justify-center">
                                             <span className="product-halo"></span>
-                                            <img src={imgSrc(result.image_url)} alt={result.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
+                                            <img src={imgSrc(result.image_url)} alt={productName(result, language)} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
                                         </div>
                                         <div className="flex-grow min-w-0">
-                                            <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em] mb-1">{result.category}</div>
-                                            <h4 className="font-black text-slate-900 dark:text-white text-base sm:text-lg leading-tight mb-2 tracking-tight">{result.name}</h4>
+                                            <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em] mb-1">{categoryLabel(result.category, language)}</div>
+                                            <h4 className="font-black text-slate-900 dark:text-white text-base sm:text-lg leading-tight mb-2 tracking-tight">{productName(result, language)}</h4>
                                             <div className="flex items-baseline gap-2">
                                                 <span className="font-bold text-slate-700 dark:text-slate-200">{(result.price_uzs[0] ?? 0).toLocaleString()}</span>
                                                 <span className="text-xs text-slate-500 dark:text-slate-400">{t('os_price_from')}</span>
@@ -325,7 +326,7 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
 
                     {searched && results.length === 0 && (
                         <div className="mt-8 pt-6 border-t border-dashed border-slate-900/10 dark:border-white/10 text-sm text-slate-600 dark:text-slate-300 animate-fade-in">
-                            {brand} {model}: {RECOMMENDATIONS[model] ? `${RECOMMENDATIONS[model]} ` : ''}hozir omborda mos moy topilmadi. Iltimos, qo'ng'iroq qiling — mutaxassis tanlashga yordam beradi.
+                            {t('os_not_found', { car: `${brand} ${model}`, oil: RECOMMENDATIONS[model] ? `${RECOMMENDATIONS[model]} ` : '' })}
                         </div>
                     )}
 

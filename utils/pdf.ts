@@ -4,6 +4,8 @@
  */
 import { jsPDF } from 'jspdf';
 import { Order, Product, SiteSettings, BookingRecord } from '../types';
+import type { Language } from '../translations';
+import { productName, literLabel, settingText } from './i18n';
 
 /* ---------------- Ranglar va yordamchilar ---------------- */
 type RGB = [number, number, number];
@@ -25,6 +27,32 @@ const STATUS_LABEL: Record<Order['status'], string> = {
   Pending: 'Kutilmoqda', Accepted: 'Qabul qilindi', Ready: 'Tayyor', Cancelled: 'Bekor qilingan',
 };
 const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+
+const RU_MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const dateLongRu = (iso: string | Date) => {
+  const d = new Date(iso);
+  return `${d.getDate()} ${RU_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** Mijoz cheki matnlari (o'zbek / rus) */
+const RECEIPT = {
+  uz: {
+    tagline: 'Professional avtomobil moylari', receipt: 'BUYURTMA CHEKI', customer: 'MIJOZ', name: 'Ism', phone: 'Telefon',
+    payment: "TO'LOV", payType: "To'lov turi", card: 'Karta orqali', cash: 'Naqd pul', statusTitle: 'Holat',
+    product: 'MAHSULOT', size: 'HAJM', price: 'NARX', qty: 'SONI', sum: 'SUMMA',
+    items: (n: number) => `Mahsulotlar: ${n} dona`, total: 'JAMI', cardNumber: 'Karta raqami', cardPay: "KARTA ORQALI TO'LOV",
+    thanks: 'Xaridingiz uchun rahmat!', callback: "Operatorimiz tez orada siz bilan bog'lanadi.", track: 'Buyurtma holatini kuzatish',
+    fileTitle: 'Fortex chek', status: STATUS_LABEL,
+  },
+  ru: {
+    tagline: 'Профессиональные автомобильные масла', receipt: 'ЧЕК ЗАКАЗА', customer: 'КЛИЕНТ', name: 'Имя', phone: 'Телефон',
+    payment: 'ОПЛАТА', payType: 'Способ оплаты', card: 'Картой', cash: 'Наличными', statusTitle: 'Статус',
+    product: 'ТОВАР', size: 'ОБЪЁМ', price: 'ЦЕНА', qty: 'КОЛ-ВО', sum: 'СУММА',
+    items: (n: number) => `Товаров: ${n} шт.`, total: 'ИТОГО', cardNumber: 'Номер карты', cardPay: 'ОПЛАТА КАРТОЙ',
+    thanks: 'Спасибо за покупку!', callback: 'Наш оператор скоро свяжется с вами.', track: 'Отследить статус заказа',
+    fileTitle: 'Чек Fortex', status: { Pending: 'Ожидает', Accepted: 'Принят', Ready: 'Готов', Cancelled: 'Отменён' } as Record<Order['status'], string>,
+  },
+};
 
 /** Shriftda yo'q belgilarni almashtirish (oʻ -> o‘, emoji olib tashlanadi) */
 const clean = (s: unknown) => String(s ?? '')
@@ -130,20 +158,22 @@ const pill = (doc: jsPDF, font: (s: 'normal' | 'medium' | 'bold', size: number, 
 /* =====================================================================
    1) MIJOZ CHEKI
    ===================================================================== */
-export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, trackUrl?: string) => {
+export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, trackUrl?: string, lang: Language = 'uz') => {
   const { doc, font } = await createDoc();
+  const L = RECEIPT[lang];
+  const statusLabel = L.status[order.status];
 
   // Sarlavha
   headerBand(doc, 44);
   font('bold', 24, C.white); doc.text('FORTEX', M, 21);
   const fw = doc.getTextWidth('FORTEX');
   font('bold', 24, [191, 219, 254]); doc.text('.UZ', M + fw, 21);
-  font('normal', 9.5, [224, 231, 255]); doc.text(clean('Professional avtomobil moylari'), M, 28.5);
+  font('normal', 9.5, [224, 231, 255]); doc.text(clean(L.tagline), M, 28.5);
   font('medium', 8.5, [224, 231, 255]); doc.text(clean(settings.phone), M, 35);
 
-  font('bold', 8, [199, 210, 254]); doc.text('BUYURTMA CHEKI', W - M, 16, { align: 'right', charSpace: 0.6 });
+  font('bold', 8, [199, 210, 254]); doc.text(L.receipt, W - M, 16, { align: 'right', charSpace: 0.6 });
   font('bold', 16, C.white); doc.text(`#${order.id.replace('ORD-', '')}`, W - M, 24.5, { align: 'right' });
-  font('normal', 9, [224, 231, 255]); doc.text(clean(dateLong(order.date)), W - M, 31, { align: 'right' });
+  font('normal', 9, [224, 231, 255]); doc.text(clean(lang === 'ru' ? dateLongRu(order.date) : dateLong(order.date)), W - M, 31, { align: 'right' });
 
   // Mijoz va to'lov kartalari
   let y = 54;
@@ -157,9 +187,9 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
       font('medium', 9.5, C.ink); doc.text(clean(v), x + cardW - 6, y + 16 + i * 7, { align: 'right', maxWidth: cardW - 30 });
     });
   };
-  infoCard(M, 'MIJOZ', [['Ism', order.customerName], ['Telefon', order.phone]]);
-  infoCard(M + cardW + 6, "TO'LOV", [["To'lov turi", order.paymentMethod === 'card' ? 'Karta orqali' : 'Naqd pul'], ['Holat', '']]);
-  pill(doc, font, M + cardW + 6 + cardW - 6 - (doc.getTextWidth(STATUS_LABEL[order.status]) + 8), y + 23, STATUS_LABEL[order.status], STATUS_COLOR[order.status]);
+  infoCard(M, L.customer, [[L.name, order.customerName], [L.phone, order.phone]]);
+  infoCard(M + cardW + 6, L.payment, [[L.payType, order.paymentMethod === 'card' ? L.card : L.cash], [L.statusTitle, '']]);
+  pill(doc, font, M + cardW + 6 + cardW - 6 - (doc.getTextWidth(statusLabel) + 8), y + 23, statusLabel, STATUS_COLOR[order.status]);
 
   // Mahsulotlar jadvali
   y += 40;
@@ -168,22 +198,22 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
     doc.setFillColor(...C.navy);
     doc.roundedRect(M, y, W - 2 * M, 9, 2, 2, 'F');
     font('bold', 8, C.white);
-    doc.text('№', col.n, y + 6); doc.text('MAHSULOT', col.name, y + 6); doc.text('HAJM', col.liter, y + 6);
-    doc.text('NARX', col.price, y + 6, { align: 'right' }); doc.text('SONI', col.qty, y + 6, { align: 'center' }); doc.text('SUMMA', col.sum, y + 6, { align: 'right' });
+    doc.text('№', col.n, y + 6); doc.text(L.product, col.name, y + 6); doc.text(L.size, col.liter, y + 6);
+    doc.text(L.price, col.price, y + 6, { align: 'right' }); doc.text(L.qty, col.qty, y + 6, { align: 'center' }); doc.text(L.sum, col.sum, y + 6, { align: 'right' });
     y += 9;
   };
   tableHeader();
   let count = 0;
   order.items.forEach((item, i) => {
     font('medium', 9.5, C.ink);
-    const nameLines = doc.splitTextToSize(clean(item.product.name), col.liter - col.name - 4) as string[];
+    const nameLines = doc.splitTextToSize(clean(productName(item.product, lang)), col.liter - col.name - 4) as string[];
     const rowH = Math.max(10, 4 + nameLines.length * 4.6);
     if (y + rowH > H - 60) { doc.addPage(); y = M; tableHeader(); }
     if (i % 2 === 1) { doc.setFillColor(...C.zebra); doc.rect(M, y, W - 2 * M, rowH, 'F'); }
     const base = y + 6.4;
     font('normal', 9, C.muted); doc.text(String(i + 1), col.n, base);
     font('medium', 9.5, C.ink); doc.text(nameLines, col.name, base);
-    font('normal', 9, C.ink); doc.text(clean(item.selectedLiter), col.liter, base);
+    font('normal', 9, C.ink); doc.text(clean(literLabel(item.selectedLiter, lang)), col.liter, base);
     doc.text(num(item.selectedPrice), col.price, base, { align: 'right' });
     doc.text(String(item.quantity), col.qty, base, { align: 'center' });
     font('bold', 9.5, C.ink); doc.text(num(item.selectedPrice * item.quantity), col.sum, base, { align: 'right' });
@@ -198,8 +228,8 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
   const boxW = 86, boxX = W - M - boxW;
   doc.setFillColor(239, 246, 255);
   doc.roundedRect(boxX, y, boxW, 26, 3, 3, 'F');
-  font('normal', 9, C.muted); doc.text(`Mahsulotlar: ${count} dona`, boxX + 6, y + 8);
-  font('bold', 8, C.blue); doc.text('JAMI', boxX + 6, y + 18.5, { charSpace: 0.5 });
+  font('normal', 9, C.muted); doc.text(L.items(count), boxX + 6, y + 8);
+  font('bold', 8, C.blue); doc.text(L.total, boxX + 6, y + 18.5, { charSpace: 0.5 });
   font('bold', 17, C.blue); doc.text(money(order.totalAmount), boxX + boxW - 6, y + 19, { align: 'right' });
 
   // Karta orqali to'lov ma'lumoti
@@ -208,24 +238,24 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
     doc.roundedRect(M, y, 84, 26, 3, 3, 'F');
     doc.setFillColor(251, 191, 36); doc.roundedRect(M + 6, y + 5, 9, 6.5, 1.2, 1.2, 'F');
     font('bold', 12, C.white); doc.text(clean(settings.card_number), M + 6, y + 18.5, { charSpace: 0.4 });
-    font('normal', 7.5, [148, 163, 184]); doc.text(clean(settings.card_holder || 'Karta raqami'), M + 6, y + 23);
-    font('bold', 7, [148, 163, 184]); doc.text("KARTA ORQALI TO'LOV", M + 19, y + 9.6, { charSpace: 0.4 });
+    font('normal', 7.5, [148, 163, 184]); doc.text(clean(settings.card_holder || L.cardNumber), M + 6, y + 23);
+    font('bold', 7, [148, 163, 184]); doc.text(L.cardPay, M + 19, y + 9.6, { charSpace: 0.4 });
   }
 
   // Kuzatish va rahmat
   y += 38;
   if (y > H - 40) { doc.addPage(); y = M; }
-  font('bold', 12, C.ink); doc.text('Xaridingiz uchun rahmat!', M, y);
+  font('bold', 12, C.ink); doc.text(L.thanks, M, y);
   font('normal', 9, C.muted);
-  doc.text(clean("Operatorimiz tez orada siz bilan bog'lanadi."), M, y + 6);
+  doc.text(clean(L.callback), M, y + 6);
   if (trackUrl) {
-    doc.text(clean('Buyurtma holatini kuzatish:'), M, y + 12);
-    font('medium', 9, C.blue); doc.textWithLink(trackUrl, M + doc.getTextWidth(clean('Buyurtma holatini kuzatish: ')) + 1, y + 12, { url: trackUrl });
+    doc.text(clean(L.track + ':'), M, y + 12);
+    font('medium', 9, C.blue); doc.textWithLink(trackUrl, M + doc.getTextWidth(clean(L.track + ': ')) + 1, y + 12, { url: trackUrl });
   }
 
-  footer(doc, font, [settings.phone, settings.address, settings.telegram?.replace(/^https?:\/\//, '')].filter(Boolean).join('  ·  '));
-  doc.setProperties({ title: `Fortex chek #${order.id}`, author: 'FORTEX.UZ', subject: 'Buyurtma cheki' });
-  doc.save(`fortex-chek-${order.id.replace('ORD-', '')}.pdf`);
+  footer(doc, font, [settings.phone, settingText(settings.address, lang), settings.telegram?.replace(/^https?:\/\//, '')].filter(Boolean).join('  ·  '));
+  doc.setProperties({ title: `${L.fileTitle} #${order.id}`, author: 'FORTEX.UZ', subject: L.fileTitle });
+  doc.save(`fortex-${lang === 'ru' ? 'chek-ru' : 'chek'}-${order.id.replace('ORD-', '')}.pdf`);
 };
 
 /* =====================================================================

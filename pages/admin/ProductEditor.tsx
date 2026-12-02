@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, Image as ImageIcon, Save, Eye, ChevronDown, Tag, Upload, Link2, AlertTriangle } from 'lucide-react';
+import { categoryLabel } from '../../utils/i18n';
 import { Product, CATEGORIES } from '../../types';
 import ProductCard from '../../components/ProductCard';
 import { handleImageError, imgSrc, normalizeLiter } from '../../utils/image';
 import { uploadProductImage, backendName } from '../../services/api';
 import { fitsOf, withFits } from '../../utils/fits';
 import { ConfirmDialog } from './ui';
+import { productsRu } from '../../data.ru';
 
 interface Props {
   product: Product | null;      // null = yopiq
@@ -112,7 +114,7 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
     price_uzs: variants.map(v => Number(v.price) || 0),
     // Hamma qoldiq maydonlari bo'sh bo'lsa — ombor kuzatilmaydi (cheksiz)
     stock: variants.every(v => v.stock === '') ? undefined : variants.map(v => (v.stock === '' ? 0 : Math.max(0, Math.floor(Number(v.stock) || 0)))),
-    seo: { title: form.seo?.title || form.name.trim(), meta_description: form.seo?.meta_description || form.description.slice(0, 150) },
+    seo: { ...form.seo, title: form.seo?.title || form.name.trim(), meta_description: form.seo?.meta_description || form.description.slice(0, 150), name_ru: form.seo?.name_ru?.trim() || undefined, description_ru: form.seo?.description_ru?.trim() || undefined },
   }), [form, variants]);
 
   const [saving, setSaving] = useState(false);
@@ -177,7 +179,7 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
                   <label className={label}>Kategoriya</label>
                   <div className="relative">
                     <select className="field appearance-none px-4 py-3 pr-10 font-semibold cursor-pointer" value={form.category} onChange={e => set({ category: e.target.value as Product['category'] })}>
-                      {Object.values(CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
+                      {Object.values(CATEGORIES).map(c => <option key={c} value={c}>{categoryLabel(c, 'uz')}</option>)}
                     </select>
                     <ChevronDown size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   </div>
@@ -280,6 +282,16 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
                   <span className={`text-[11px] ${form.description.length > 400 ? 'text-amber-500' : 'text-slate-400'}`}>{form.description.length} belgi</span>
                 </div>
                 <textarea className="field px-4 py-3 text-sm h-28 resize-y" placeholder="Mahsulot haqida qisqacha: texnologiya, afzalliklari, qaysi dvigatellarga mos…" value={form.description} onChange={e => set({ description: e.target.value })} />
+              </div>
+
+              {/* Ruscha variant (sayt rus tiliga o'tkazilganda ko'rinadi) */}
+              <div className="glass rounded-3xl p-5 space-y-3">
+                <div>
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Ruscha variant (RU)</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Sayt rus tiliga o'tkazilganda ko'rinadi. Bo'sh qoldirilsa, katalogdagi tayyor tarjima yoki asl nom ishlatiladi.</p>
+                </div>
+                <input className="field px-4 py-2.5 text-sm" placeholder={`Nomi (ruscha): ${productsRu[form.id]?.name || form.name || 'masalan, Масляный фильтр …'}`} value={form.seo?.name_ru || ''} onChange={e => set({ seo: { ...form.seo, name_ru: e.target.value } })} />
+                <textarea className="field px-4 py-2.5 text-sm h-24 resize-y" placeholder={productsRu[form.id]?.description || 'Tavsif (ruscha)…'} value={form.seo?.description_ru || ''} onChange={e => set({ seo: { ...form.seo, description_ru: e.target.value } })} />
               </div>
 
               {/* SEO */}

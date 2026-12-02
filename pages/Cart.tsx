@@ -8,6 +8,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { Link } from 'react-router-dom';
 import { downloadReceiptPDF } from '../utils/pdf';
 import { handleImageError, imgSrc } from '../utils/image';
+import { categoryLabel, productName, literLabel, serverError } from '../utils/i18n';
 
 interface CartProps {
   cart: CartItem[];
@@ -24,7 +25,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
   const [orderComplete, setOrderComplete] = useState<Order | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const settings = useSettings();
 
   const totalAmount = cart.reduce((sum, item) => sum + (item.selectedPrice * item.quantity), 0);
@@ -34,7 +35,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
     if (isSubmitting) return;
     setSubmitError('');
     if (formData.phone.replace(/\D/g, '').length < 12) {
-      setSubmitError("Telefon raqamni to'liq kiriting: +998 XX XXX XX XX");
+      setSubmitError(t('err_phone_full'));
       return;
     }
     setIsSubmitting(true);
@@ -52,7 +53,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
       clearCart();
     } catch (err: any) {
       console.error('Buyurtma xatosi:', err);
-      setSubmitError(err?.message || "Buyurtmani yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      setSubmitError(serverError(err?.message, language) || t('err_order_failed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -83,7 +84,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
 
   // Chiroyli PDF chek (Roboto shrifti, Fortex dizayni) — utils/pdf.ts
   const generatePDF = (order: Order) => {
-    downloadReceiptPDF(order, settings, `${window.location.origin}/#/track`).catch(e => console.error('PDF xatosi:', e));
+    downloadReceiptPDF(order, settings, `${window.location.origin}/#/track`, language).catch(e => console.error('PDF xatosi:', e));
   };
 
   const payOption = (active: boolean) =>
@@ -156,13 +157,13 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
               <div key={`${item.product.id}-${item.selectedLiter}`} className="glass spotlight group rounded-[26px] p-4 md:p-5 flex flex-col md:flex-row items-center transition-all duration-500 hover:-translate-y-0.5 animate-fade-in-up opacity-0" style={{ animationDelay: `${idx * 0.06}s` }}>
                 <div className="relative w-24 h-24 bg-gradient-to-b from-white to-slate-100 dark:from-slate-200 dark:to-slate-300 rounded-2xl p-2 flex-shrink-0 mb-4 md:mb-0 overflow-hidden flex items-center justify-center">
                   <span className="product-halo"></span>
-                  <img src={imgSrc(item.product.image_url)} alt={item.product.name} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
+                  <img src={imgSrc(item.product.image_url)} alt={productName(item.product, language)} onError={handleImageError} className="relative w-full h-full object-contain mix-blend-multiply transition duration-500 group-hover:scale-110" />
                 </div>
 
                 <div className="flex-grow text-center md:text-left md:ml-6 min-w-0">
-                  <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em]">{item.product.category}</span>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-lg tracking-tight mt-1">{item.product.name}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">{t('size')}: <span className="text-slate-700 dark:text-slate-200 bg-slate-900/5 dark:bg-white/10 px-2 py-0.5 rounded-md">{item.selectedLiter}</span></p>
+                  <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.12em]">{categoryLabel(item.product.category, language)}</span>
+                  <h3 className="font-bold text-slate-900 dark:text-white text-lg tracking-tight mt-1">{productName(item.product, language)}</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">{t('size')}: <span className="text-slate-700 dark:text-slate-200 bg-slate-900/5 dark:bg-white/10 px-2 py-0.5 rounded-md">{literLabel(item.selectedLiter, language)}</span></p>
                   <p className="text-blue-600 dark:text-blue-400 font-black text-lg mt-2 md:hidden">{item.selectedPrice.toLocaleString()} UZS</p>
                 </div>
 

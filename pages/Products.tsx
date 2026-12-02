@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { fetchReviews, createReview, subscribe } from '../services/api';
 import { stockOf, firstAvailableLiter, LOW_STOCK_LIMIT } from '../utils/stock';
 import { fitsOf } from '../utils/fits';
+import { categoryLabel, productName, productDescription, literLabel, fitLabel, serverError } from '../utils/i18n';
 import { handleImageError, imgSrc } from '../utils/image';
 
 interface ProductsProps {
@@ -30,7 +31,7 @@ const getBrand = (name: string): string => {
   if (n.includes('shell')) return 'SHELL';
   if (n.includes('castrol')) return 'CASTROL';
   if (n.includes('lukoil')) return 'Lukoil';
-  if (n.includes('liqui')) return 'LiQui';
+  if (n.includes('liqui')) return 'LiQui Moly';
   if (n.includes('venol')) return 'Venol';
   if (n.includes('zic')) return 'ZIC';
   if (n.includes('mannol')) return 'Mannol';
@@ -62,7 +63,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
   const [sortOption, setSortOption] = useState<string>('default');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   // Bosh sahifadan "Ko'rish" bosilganda (?p=ID) aynan shu mahsulot oynasi ochiladi
   const [searchParams, setSearchParams] = useSearchParams();
@@ -150,7 +151,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
       setReviewForm({ name: '', rating: 5, comment: '' });
     } catch (e: any) {
       console.error(e);
-      alert(`Xatolik: ${e.message || "Tizim xatosi"}`);
+      alert(`${t('error_prefix')}: ${serverError(e.message, language) || t('error_generic')}`);
     } finally {
       setIsReviewSubmitting(false);
     }
@@ -164,7 +165,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
       // Search
       // Nomi yoki mos avtomobil bo'yicha (masalan: "matiz" -> Matiz filtri)
       const q = searchQuery.toLowerCase();
-      const matchesSearch = product.name.toLowerCase().includes(q) || fitsOf(product).some(f => f.toLowerCase().includes(q));
+      const matchesSearch = product.name.toLowerCase().includes(q) || productName(product, 'ru').toLowerCase().includes(q) || fitsOf(product).some(f => f.toLowerCase().includes(q) || fitLabel(f, 'ru').toLowerCase().includes(q));
 
       // Brand
       const productBrand = getBrand(product.name);
@@ -184,11 +185,11 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
     } else if (sortOption === 'price-desc') {
       result.sort((a, b) => b.price_uzs[0] - a.price_uzs[0]);
     } else if (sortOption === 'name-asc') {
-      result.sort((a, b) => a.name.localeCompare(b.name));
+      result.sort((a, b) => productName(a, language).localeCompare(productName(b, language)));
     }
 
     return result;
-  }, [products, selectedCategory, searchQuery, selectedBrands, selectedViscosities, sortOption]);
+  }, [products, selectedCategory, searchQuery, selectedBrands, selectedViscosities, sortOption, language]);
 
   const toggleBrand = (brand: string) => {
     setSelectedBrands(prev =>
@@ -276,7 +277,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                   ? 'text-white bg-gradient-to-r from-blue-500 to-indigo-500 shadow-[0_6px_20px_-4px_rgba(59,130,246,0.6),inset_0_1px_0_rgba(255,255,255,0.3)]'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-white/5 hover:translate-x-1'}`}
               >
-                {cat === 'All' ? t('prod_all') : cat}
+                {cat === 'All' ? t('prod_all') : categoryLabel(cat, language)}
               </button>
             );
           })}
@@ -393,7 +394,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
             </div>
 
             {loading && (
-              <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6" aria-busy="true" aria-label="Yuklanmoqda">
+              <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6" aria-busy="true" aria-label={t('loading')}>
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="glass rounded-[22px] sm:rounded-[28px] p-2 animate-pulse">
                     <div className="h-36 sm:h-56 rounded-[18px] sm:rounded-[22px] bg-slate-900/5 dark:bg-white/5" />
@@ -452,7 +453,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
             <div className="mx-auto w-12 h-1.5 rounded-full bg-slate-400/40 mb-2"></div>
             <div className="flex justify-between items-center px-2">
               <h3 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">{t('filters_title')}</h3>
-              <button onClick={() => setIsFilterOpen(false)} className="btn-glass p-2 rounded-full" aria-label="Yopish"><X size={20} className="text-slate-600 dark:text-slate-300" /></button>
+              <button onClick={() => setIsFilterOpen(false)} className="btn-glass p-2 rounded-full" aria-label={t('close')}><X size={20} className="text-slate-600 dark:text-slate-300" /></button>
             </div>
             {filters}
             <button onClick={() => setIsFilterOpen(false)} className="btn-glow w-full py-4 rounded-2xl font-bold">
@@ -475,14 +476,14 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
               <span className="product-halo" style={{ opacity: 0.9 }}></span>
               <img
                 src={imgSrc(selectedProduct.image_url)}
-                alt={selectedProduct.name}
+                alt={productName(selectedProduct, language)}
                 onError={handleImageError}
                 className="relative max-h-96 object-contain drop-shadow-[0_30px_30px_rgba(15,23,42,0.3)] transition duration-700 group-hover:scale-105 group-hover:-rotate-2 mix-blend-multiply animate-float"
               />
             </div>
             <div>
-              <span className="eyebrow mb-3">{selectedProduct.category}</span>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white mt-3 mb-5 leading-tight">{selectedProduct.name}</h2>
+              <span className="eyebrow mb-3">{categoryLabel(selectedProduct.category, language)}</span>
+              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white mt-3 mb-5 leading-tight">{productName(selectedProduct, language)}</h2>
 
               <div className="glass p-5 rounded-2xl mb-6">
                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-3 font-medium">{t('available_sizes')}</p>
@@ -497,7 +498,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                         ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-[0_0_20px_rgba(59,130,246,0.55),inset_0_1px_0_rgba(255,255,255,0.35)] scale-105'
                         : 'bg-white/50 dark:bg-white/5 border border-slate-900/10 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-blue-400'}`}
                     >
-                      {liter}
+                      {literLabel(liter, language)}
                     </button>
                   ))}
                 </div>
@@ -514,11 +515,11 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                   <div className="mb-3 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">{t('fits_label')}:</span>
                     {fitsOf(selectedProduct).map(f => (
-                      <span key={f} className="rounded-full px-2.5 py-1 text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25">{f}</span>
+                      <span key={f} className="rounded-full px-2.5 py-1 text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25">{fitLabel(f, language)}</span>
                     ))}
                   </div>
                 )}
-                <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-sm">{selectedProduct.description}</p>
+                <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-sm">{productDescription(selectedProduct, language)}</p>
               </div>
 
               {/* Reviews Section */}

@@ -15,7 +15,7 @@ interface HomeProps {
 
 
 const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const parallaxRef = useRef<HTMLDivElement>(null);
 
@@ -83,7 +83,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
               <source srcSet="/hero-oil-change.webp" type="image/webp" />
               <img
                 src="/hero-oil-change.jpg"
-                alt="Fortex — avtomobilga moy almashtirish"
+                alt={t('hero_img_alt')}
                 fetchPriority="high"
                 decoding="async"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -130,7 +130,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
 
         <button
           type="button"
-          aria-label="Scroll"
+          aria-label={t('aria_scroll')}
           onClick={() => window.scrollTo({ top: window.innerHeight - 40, behavior: 'smooth' })}
           className="absolute bottom-10 left-1/2 -translate-x-1/2 z-20 hidden sm:block animate-fade-in"
           style={{ animationDelay: '1s' }}
@@ -228,7 +228,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
               allowFullScreen
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              title="Fortex Location"
+              title={t('map_iframe_title')}
               className="rounded-[26px] w-full h-full"
             ></iframe>
             <div className="glass-strong absolute bottom-5 left-5 right-5 sm:right-auto p-4 rounded-2xl flex items-center gap-4 sm:max-w-xs animate-float">

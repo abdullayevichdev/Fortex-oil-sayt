@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LabelList } from 'recharts';
 import { Wallet, ShoppingBag, Receipt, PackageX, Table2, LineChart as LineIcon, AlertTriangle, ArrowRight, Package } from 'lucide-react';
+import { categoryLabel } from '../../utils/i18n';
 import { Order, Product, CATEGORIES } from '../../types';
 import { handleImageError, imgSrc } from '../../utils/image';
 import {
@@ -59,7 +60,7 @@ const Dashboard: React.FC<Props> = ({ orders, products, onGoOrders, onEditProduc
 
     // Kategoriyalar bo'yicha sotilgan dona
     const cat = Object.values(CATEGORIES).map(name => ({
-      name,
+      name: categoryLabel(name, 'uz'),
       qty: inRange.filter(isRevenue).reduce((acc, o) => acc + o.items.filter(i => i.product.category === name).reduce((s, i) => s + i.quantity, 0), 0),
     })).sort((a, b) => b.qty - a.qty);
 

@@ -6,7 +6,7 @@ import OrderStatusCard from '../components/OrderStatusCard';
 
 /** Mijoz buyurtmasini kuzatish: shu qurilmadan berilganlar avtomatik, boshqalari — ID + telefon bilan */
 const Track: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [mine] = useState<MyOrderRef[]>(() => getMyOrders());
   const [form, setForm] = useState({ id: '', phone: '+998 ' });
   const [query, setQuery] = useState<{ id: string; phone: string } | null>(null);
