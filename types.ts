@@ -1,7 +1,7 @@
 export interface Product {
   id: string;
   name: string;
-  category: 'Motor Oil' | 'Transmission Oil' | 'ATF' | 'Hydraulic Oil' | 'Antifreeze' | 'Oil Filter';
+  category: 'Motor Oil' | 'Transmission Oil' | 'ATF' | 'Hydraulic Oil' | 'Antifreeze' | 'Oil Filter' | 'Air Filter';
   liters: string[];
   price_uzs: number[]; // Corresponds to liters index
   stock?: number[]; // Corresponds to liters index
@@ -64,7 +64,8 @@ export const CATEGORIES = {
   ATF: 'ATF',
   HYDRAULIC: 'Hydraulic Oil',
   ANTIFREEZE: 'Antifreeze',
-  OIL_FILTER: 'Oil Filter'
+  OIL_FILTER: 'Oil Filter',
+  AIR_FILTER: 'Air Filter'
 };
 
 export const COMPANY_INFO = {

@@ -191,9 +191,9 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddToCart }) => {
         setLoading(true);
         const viscosity = RECOMMENDATIONS[model];
         const has = (p: Product, v: string) => p.name.toUpperCase().includes(v.toUpperCase());
-        let matches = viscosity ? products.filter(p => p.category !== 'Oil Filter' && has(p, viscosity)) : [];
+        let matches = viscosity ? products.filter(p => !p.category.endsWith('Filter') && has(p, viscosity)) : [];
         // Shu avtomobilga mos moy filtri (mahsulotdagi "mos avtomobillar" ro'yxati bo'yicha)
-        setFilterResults(products.filter(p => p.category === 'Oil Filter' && !isSoldOut(p) && fitsCar(p, brand, model)));
+        setFilterResults(products.filter(p => p.category.endsWith('Filter') && !isSoldOut(p) && fitsCar(p, brand, model)));
         // 0W-20 topilmasa — eng yaqin muqobil 5W-30
         if (matches.length === 0 && viscosity === '0W-20') matches = products.filter(p => has(p, '5W-30'));
         // Avval omborda borlari, keyin ko'p sotilganlari
