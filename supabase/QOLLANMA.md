@@ -103,3 +103,4 @@ Shu bilan birga hostingdagi **`VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_IDS
 | `03_admin_va_telegram.sql` | sizni admin qilish va Telegram sozlamalari |
 | `04_realtime_va_sozlamalar.sql` | sayt sozlamalari, reytinglar, buyurtmani kuzatish |
 | `06_filtrlar_va_kategoriya.sql` | 7 ta moy filtri; kategoriya cheklovi olib tashlanadi (keyin yangi mahsulotlar admin paneldagi "Bazaga qo'shish" tugmasi bilan qo'shiladi) |
+| `07_yangi_33_mahsulot.sql` | zip'dagi 33 ta yangi mahsulot (admin paneldagi "Bazaga qo'shish" tugmasi ishlamasa) |
