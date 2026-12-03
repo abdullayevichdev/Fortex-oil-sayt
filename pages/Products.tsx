@@ -331,9 +331,9 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
       {/* Hero Section */}
       <div className="relative pt-36 pb-28 lg:pt-44 lg:pb-36 text-white overflow-hidden bg-slate-950">
         <div className="absolute inset-0 z-0">
-          <div className="absolute -top-32 left-1/4 w-[600px] h-[600px] rounded-full bg-blue-600/40 blur-[120px] animate-float"></div>
-          <div className="absolute top-10 right-0 w-[500px] h-[500px] rounded-full bg-cyan-500/25 blur-[120px] animate-float" style={{ animationDelay: '-3s' }}></div>
-          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] rounded-full bg-violet-600/25 blur-[120px]"></div>
+          <div className="absolute -top-32 left-1/4 w-[600px] h-[600px] rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.4),transparent)]"></div>
+          <div className="absolute top-10 right-0 w-[500px] h-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(6,182,212,0.25),transparent)]" style={{ animationDelay: '-3s' }}></div>
+          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] rounded-full bg-[radial-gradient(closest-side,rgba(124,58,237,0.25),transparent)]"></div>
           <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '56px 56px', maskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)', WebkitMaskImage: 'radial-gradient(ellipse at center, #000 30%, transparent 75%)' }}></div>
         </div>
         <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[var(--bg)] to-transparent z-10"></div>
@@ -410,7 +410,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
 
             <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6">
               {filteredProducts.map((product, index) => (
-                <div key={product.id} className="reveal" style={{ ['--d' as any]: `${(index % 3) * 0.07}s` }}>
+                <div key={product.id} className="reveal cv-auto" style={{ ['--d' as any]: `${(index % 3) * 0.07}s` }}>
                   <ProductCard
                     product={product}
                     onAddToCart={() => addToCart(product)}

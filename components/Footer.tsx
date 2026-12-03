@@ -14,8 +14,8 @@ const Footer: React.FC = () => {
       <div className="container mx-auto">
         <div className="relative overflow-hidden rounded-[36px] bg-slate-950 text-slate-400 border border-white/10 shadow-[0_-20px_80px_-30px_rgba(37,99,235,0.5)]">
           {/* Glow dekoratsiyasi */}
-          <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[300px] rounded-full bg-blue-600/25 blur-[100px]"></div>
-          <div className="pointer-events-none absolute -bottom-32 -right-20 w-[400px] h-[300px] rounded-full bg-violet-600/20 blur-[100px]"></div>
+          <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[300px] rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.25),transparent)]"></div>
+          <div className="pointer-events-none absolute -bottom-32 -right-20 w-[400px] h-[300px] rounded-full bg-[radial-gradient(closest-side,rgba(124,58,237,0.2),transparent)]"></div>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/60 to-transparent"></div>
 
           <div className="relative px-6 sm:px-10 pt-14 pb-8">

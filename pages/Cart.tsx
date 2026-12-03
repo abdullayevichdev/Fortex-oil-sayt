@@ -6,7 +6,6 @@ import { placeOrder, rememberMyOrder } from '../services/api';
 import OrderStatusCard from '../components/OrderStatusCard';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Link } from 'react-router-dom';
-import { downloadReceiptPDF } from '../utils/pdf';
 import { handleImageError, imgSrc } from '../utils/image';
 import { categoryLabel, productName, literLabel, serverError } from '../utils/i18n';
 
@@ -84,7 +83,10 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
 
   // Chiroyli PDF chek (Roboto shrifti, Fortex dizayni) — utils/pdf.ts
   const generatePDF = (order: Order) => {
-    downloadReceiptPDF(order, settings, `${window.location.origin}/#/track`, language).catch(e => console.error('PDF xatosi:', e));
+    // PDF kutubxonasi (jsPDF + shriftlar) faqat shu yerda yuklanadi — asosiy sahifa yengil qoladi
+    import('../utils/pdf')
+      .then(m => m.downloadReceiptPDF(order, settings, `${window.location.origin}/#/track`, language))
+      .catch(e => console.error('PDF xatosi:', e));
   };
 
   const payOption = (active: boolean) =>
@@ -127,7 +129,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
       <div className="min-h-screen flex flex-col items-center justify-center p-4 pt-28">
         <div className="text-center animate-fade-in-up">
           <div className="glass relative w-36 h-36 rounded-full mb-8 mx-auto flex items-center justify-center animate-float">
-            <span className="absolute inset-4 rounded-full bg-blue-500/20 blur-2xl"></span>
+            <span className="absolute inset-4 rounded-full bg-[radial-gradient(closest-side,rgba(59,130,246,0.2),transparent)]"></span>
             <ShoppingBag size={60} className="relative text-blue-500/70" strokeWidth={1.5} />
           </div>
           <h2 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white mb-4">{t('cart_empty')}</h2>
@@ -260,8 +262,8 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
 
                 {formData.paymentMethod === 'card' && (
                   <div className="relative overflow-hidden rounded-3xl p-5 text-white animate-scale-in bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 border border-white/10 shadow-[0_20px_40px_-12px_rgba(30,58,138,0.6),inset_0_1px_0_rgba(255,255,255,0.15)]">
-                    <div className="absolute -top-10 -right-10 w-40 h-40 bg-blue-500/40 rounded-full blur-3xl"></div>
-                    <div className="absolute -bottom-12 -left-8 w-32 h-32 bg-violet-500/30 rounded-full blur-3xl"></div>
+                    <div className="absolute -top-10 -right-10 w-40 h-40 bg-[radial-gradient(closest-side,rgba(59,130,246,0.4),transparent)] rounded-full"></div>
+                    <div className="absolute -bottom-12 -left-8 w-32 h-32 bg-[radial-gradient(closest-side,rgba(139,92,246,0.3),transparent)] rounded-full"></div>
                     <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmerCard_3s_ease-in-out_infinite]"></div>
                     <div className="relative">
                       <div className="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 to-amber-500 mb-4 shadow-inner"></div>
