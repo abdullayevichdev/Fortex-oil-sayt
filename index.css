@@ -20,7 +20,7 @@
   --accent-2: #06b6d4;
   --accent-3: #8b5cf6;
 
-  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.38));
+  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58));
   --glass-border: rgba(255, 255, 255, 0.75);
   --glass-edge: rgba(15, 23, 42, 0.06);
   --glass-hi: rgba(255, 255, 255, 0.95);
@@ -40,7 +40,7 @@
   --ink: #f1f5f9;
   --muted: #94a3b8;
 
-  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025));
+  --glass-bg: linear-gradient(135deg, rgba(30, 41, 59, 0.62), rgba(15, 23, 42, 0.5));
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-edge: rgba(0, 0, 0, 0.4);
   --glass-hi: rgba(255, 255, 255, 0.22);
@@ -104,26 +104,22 @@ body {
 .aurora span {
   position: absolute;
   border-radius: 50%;
-  /* filter: blur() yo'q — radial gradient o'zi yumshoq; blur telefonlarda scroll'ni sekinlashtirardi */
-  will-change: transform;
+  /* Statik: harakatlanuvchi fon ustidagi har bir shaffof element har kadrda qayta chizilardi (qotish sababi) */
 }
 .aurora span:nth-child(1) {
   width: 55vmax; height: 55vmax;
   left: -15vmax; top: -20vmax;
   background: radial-gradient(circle closest-side, var(--aurora-1), transparent);
-  animation: auroraDrift1 26s ease-in-out infinite alternate;
 }
 .aurora span:nth-child(2) {
   width: 45vmax; height: 45vmax;
   right: -15vmax; top: 20vh;
   background: radial-gradient(circle closest-side, var(--aurora-2), transparent);
-  animation: auroraDrift2 32s ease-in-out infinite alternate;
 }
 .aurora span:nth-child(3) {
   width: 50vmax; height: 50vmax;
   left: 20vw; bottom: -30vmax;
   background: radial-gradient(circle closest-side, var(--aurora-3), transparent);
-  animation: auroraDrift3 38s ease-in-out infinite alternate;
 }
 .aurora::after {
   /* juda nozik "grain" — Apple uslubidagi yumshoq tekstura */
@@ -133,9 +129,6 @@ body {
   opacity: 0.035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@keyframes auroraDrift1 { to { transform: translate3d(18vw, 12vh, 0) scale(1.15); } }
-@keyframes auroraDrift2 { to { transform: translate3d(-22vw, 18vh, 0) scale(0.9); } }
-@keyframes auroraDrift3 { to { transform: translate3d(-10vw, -20vh, 0) scale(1.1); } }
 
 /* ---------- Kursor ortidan yuruvchi glow ---------- */
 .cursor-glow {
@@ -173,15 +166,17 @@ body {
   position: relative;
   isolation: isolate;
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-hi),
     inset 0 -1px 0 var(--glass-edge),
     var(--glass-shadow);
 }
-.glass-strong { background: var(--glass-strong-bg); }
+.glass-strong {
+  background: var(--glass-strong-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
 
 /* Ustki qismdagi "suyuq" yorug'lik aksi */
 .glass::before,
@@ -241,9 +236,11 @@ body {
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: spinAngle 6s linear infinite;
+  --angle: 200deg;
+  animation: spinAngle 6s linear infinite paused;
   opacity: 0.9;
 }
+.glow-border:hover::after, .glow-border:hover > .glow-halo { animation-play-state: running; }
 .glow-border > .glow-halo {
   position: absolute;
   inset: 10%;
@@ -252,7 +249,7 @@ body {
   background: conic-gradient(from var(--angle), #3b82f6, #06b6d4, #8b5cf6, #3b82f6);
   filter: blur(60px);
   opacity: 0.16;
-  animation: spinAngle 6s linear infinite;
+  animation: spinAngle 6s linear infinite paused;
   pointer-events: none;
 }
 @keyframes spinAngle { to { --angle: 360deg; } }
@@ -304,8 +301,6 @@ body {
 .btn-glass {
   position: relative;
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 4px 14px -6px rgba(15, 23, 42, 0.18);
   transition: transform 0.3s cubic-bezier(.2,.8,.2,1), background 0.3s ease, box-shadow 0.3s ease;
@@ -324,8 +319,6 @@ body {
   color: var(--ink);
   border-radius: 14px;
   outline: none;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
 }
@@ -361,8 +354,6 @@ select.field option { color: #0b1220; background: #fff; }
   color: #2563eb;
   background: rgba(59, 130, 246, 0.1);
   border: 1px solid rgba(59, 130, 246, 0.22);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 .dark .eyebrow { color: #93c5fd; background: rgba(59, 130, 246, 0.12); border-color: rgba(96, 165, 250, 0.25); }
 .eyebrow-dot {
@@ -380,11 +371,9 @@ select.field option { color: #0b1220; background: #fff; }
 .reveal {
   opacity: 0;
   transform: translateY(28px) scale(0.985);
-  filter: blur(6px);
   transition:
     opacity 0.9s cubic-bezier(.2,.8,.2,1),
-    transform 0.9s cubic-bezier(.2,.8,.2,1),
-    filter 0.9s cubic-bezier(.2,.8,.2,1);
+    transform 0.9s cubic-bezier(.2,.8,.2,1);
   transition-delay: var(--d, 0s);
 }
 .reveal.is-visible {
@@ -407,8 +396,7 @@ select.field option { color: #0b1220; background: #fff; }
   width: 70%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.35), transparent 65%);
-  filter: blur(30px);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.3), transparent 70%);
   opacity: 0.5;
   transition: opacity 0.5s ease, transform 0.6s cubic-bezier(.2,.8,.2,1);
 }
@@ -547,3 +535,16 @@ select.field option { color: #0b1220; background: #fff; }
 @media (max-width: 767px) {
   input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
 }
+
+/* Kamaytirilgan harakat sozlamasi yoqilgan qurilmalar */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  .reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
+}
+
+/* Uzun ro'yxatlar: ekrandan tashqaridagi kartalar chizilmaydi */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+
+/* Gorizontal aylantiriladigan qatorlarda scrollbar ko'rinmasin */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

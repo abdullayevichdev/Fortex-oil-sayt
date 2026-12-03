@@ -55,9 +55,9 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-950 relative overflow-hidden p-4">
       <div className="absolute inset-0 z-0">
-        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-blue-600/35 rounded-full blur-[120px] animate-float"></div>
-        <div className="absolute bottom-[-20%] right-[-10%] w-[55%] h-[55%] bg-violet-600/25 rounded-full blur-[120px] animate-float" style={{ animationDelay: '-3s' }}></div>
-        <div className="absolute top-[30%] right-[20%] w-[30%] h-[30%] bg-cyan-500/20 rounded-full blur-[100px]"></div>
+        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-[radial-gradient(closest-side,rgba(37,99,235,0.35),transparent)] rounded-full"></div>
+        <div className="absolute bottom-[-20%] right-[-10%] w-[55%] h-[55%] bg-[radial-gradient(closest-side,rgba(124,58,237,0.25),transparent)] rounded-full" style={{ animationDelay: '-3s' }}></div>
+        <div className="absolute top-[30%] right-[20%] w-[30%] h-[30%] bg-[radial-gradient(closest-side,rgba(6,182,212,0.2),transparent)] rounded-full"></div>
       </div>
 
       <div className={`glass-dark glow-border p-8 sm:p-10 rounded-[32px] w-full max-w-md z-10 animate-scale-in ${shake ? 'animate-[shake_0.45s_ease-in-out]' : ''}`}>
@@ -348,7 +348,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       {/* Sidebar (desktop) */}
       <aside className="hidden md:flex fixed inset-y-0 left-0 z-30 w-64 lg:w-72 p-3">
         <div className="relative flex flex-col w-full rounded-[28px] overflow-hidden bg-slate-950/85 border border-white/10 text-white shadow-[0_20px_60px_-15px_rgba(15,23,42,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
-          <div className="pointer-events-none absolute -top-20 -left-20 w-64 h-64 bg-blue-600/30 rounded-full blur-[80px]"></div>
+          <div className="pointer-events-none absolute -top-20 -left-20 w-64 h-64 bg-[radial-gradient(closest-side,rgba(37,99,235,0.3),transparent)] rounded-full"></div>
           <div className="relative p-6 pb-5 flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_20px_rgba(59,130,246,0.6)]"><Droplets size={17} /></span>
             <div>

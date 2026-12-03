@@ -28,6 +28,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
           alt={productName(product, language)}
           onError={handleImageError}
           loading="lazy"
+          decoding="async"
           className="relative max-h-full max-w-full object-contain drop-shadow-[0_18px_20px_rgba(15,23,42,0.25)] transition duration-700 ease-out group-hover:scale-110 group-hover:-rotate-3 mix-blend-multiply"
         />
 

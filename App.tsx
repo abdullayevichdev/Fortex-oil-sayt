@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { Product, CartItem } from './types';
 import { getCachedProducts, fetchProducts, fetchRatings, subscribe, RatingMap } from './services/api';
@@ -11,7 +11,8 @@ import Home from './pages/Home';
 import Products from './pages/Products';
 import Cart from './pages/Cart';
 import Track from './pages/Track';
-import Admin from './pages/Admin';
+// Admin panel (grafiklar, PDF hisobotlar) alohida yuklanadi — xaridorlar uchun sayt tezroq ochiladi
+const Admin = lazy(() => import('./pages/Admin'));
 import MotionFX from './components/MotionFX';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -114,6 +115,30 @@ const Layout: React.FC = () => {
     push({ kind: 'success', title: t('cart_added'), desc: `${productName(product, language)} · ${literLabel(liter, language)}` });
   };
 
+  /** Bir nechta mahsulotni bitta bildirishnoma bilan qo'shish (moy tanlash "to'plami") */
+  const addItemsToCart = (items: { product: Product; liter: string; qty: number }[]) => {
+    const skipped: string[] = [];
+    let added = 0;
+    let next = [...cart];
+    for (const { product, liter, qty } of items) {
+      const i = product.liters.indexOf(liter);
+      if (i < 0 || qty <= 0) continue;
+      const left = stockOf(product, liter);
+      const existing = next.find(it => it.product.id === product.id && it.selectedLiter === liter);
+      const have = existing?.quantity ?? 0;
+      const n = left === null ? qty : Math.min(qty, Math.max(0, left - have));
+      if (n <= 0) { skipped.push(productName(product, language)); continue; }
+      added += n;
+      next = existing
+        ? next.map(it => (it === existing ? { ...it, quantity: it.quantity + n } : it))
+        : [...next, { product, selectedLiter: liter, selectedPrice: product.price_uzs[i], quantity: n }];
+    }
+    sessionStorage.setItem('cart', JSON.stringify(next));
+    setCart(next);
+    if (added) push({ kind: 'success', title: t('cart_added'), desc: t('kit_added_desc', { n: String(added) }) });
+    if (skipped.length) push({ kind: 'warning', title: t('stock_out'), desc: skipped.join(', ') });
+  };
+
   const updateCartQuantity = (productId: string, liter: string, delta: number) => {
     const item = cart.find(i => i.product.id === productId && i.selectedLiter === liter);
     if (item && delta > 0) {
@@ -144,11 +169,11 @@ const Layout: React.FC = () => {
       {!isAdmin && <Navbar cartCount={totalItems} />}
       <main key={location.pathname} className="page-enter relative z-10 flex-grow w-full max-w-full">
         <Routes>
-          <Route path="/" element={<Home products={productsWithRatings} addToCart={addToCart} />} />
+          <Route path="/" element={<Home products={productsWithRatings} addToCart={addToCart} addItemsToCart={addItemsToCart} />} />
           <Route path="/products" element={<Products products={productsWithRatings} loading={productsLoading && products.length === 0} addToCart={addToCart} />} />
           <Route path="/cart" element={<Cart cart={cart} updateQuantity={updateCartQuantity} clearCart={clearCart} />} />
           <Route path="/track" element={<Track />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin" element={<Suspense fallback={<div className="min-h-screen flex items-center justify-center"><span className="w-10 h-10 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></span></div>}><Admin /></Suspense>} />
         </Routes>
       </main>
       {!isAdmin && <div className="relative z-10"><Footer /></div>}

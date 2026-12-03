@@ -11,10 +11,11 @@ import { useLanguage } from '../contexts/LanguageContext';
 interface HomeProps {
   products: Product[];
   addToCart: (product: Product, liter?: string) => void;
+  addItemsToCart: (items: { product: Product; liter: string; qty: number }[]) => void;
 }
 
 
-const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
+const Home: React.FC<HomeProps> = ({ products, addToCart, addItemsToCart }) => {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const parallaxRef = useRef<HTMLDivElement>(null);
@@ -140,7 +141,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart }) => {
       </div>
 
       {/* Oil Selector Wizard */}
-      <OilSelector products={products} onAddToCart={addToCart} />
+      <OilSelector products={products} onAddToCart={addToCart} onAddItems={addItemsToCart} />
 
       {/* Brendlar lentasi */}
       <div className="reveal container mx-auto px-4 pb-6">
