@@ -196,7 +196,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const pending = orders.filter(o => o.status === 'Pending').length;
   useEffect(() => {
     const prev = document.title;
-    document.title = pending ? `(${pending}) Admin · Fortex` : 'Admin · Fortex';
+    document.title = pending ? `(${pending}) Admin · Avto Qon` : 'Admin · Avto Qon';
     return () => { document.title = prev; };
   }, [pending]);
 
@@ -352,7 +352,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           <div className="relative p-6 pb-5 flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_20px_rgba(59,130,246,0.6)]"><Droplets size={17} /></span>
             <div>
-              <span className="text-xl font-black italic tracking-tighter">FORTEX<span className="text-shimmer">.UZ</span></span>
+              <span className="text-xl font-black italic tracking-tighter">AVTO <span className="text-shimmer">QON</span></span>
               <p className="text-[10px] text-white/40 uppercase tracking-[0.2em] -mt-0.5">Boshqaruv paneli</p>
             </div>
           </div>

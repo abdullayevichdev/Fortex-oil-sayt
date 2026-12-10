@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Trash2, Image as ImageIcon, Save, Eye, ChevronDown, Tag, Upload, Link2, AlertTriangle } from 'lucide-react';
+import { X, Plus, Trash2, Image as ImageIcon, Save, Eye, ChevronDown, Tag, Upload, Link2, AlertTriangle, Warehouse, CheckCircle2, Flame, Truck, XCircle, Wand2 } from 'lucide-react';
 import { categoryLabel } from '../../utils/i18n';
 import { Product, CATEGORIES } from '../../types';
 import ProductCard from '../../components/ProductCard';
 import { handleImageError, imgSrc, normalizeLiter } from '../../utils/image';
 import { uploadProductImage, backendName } from '../../services/api';
 import { fitsOf, withFits } from '../../utils/fits';
+import { manualStockOf, etaOf, withStock, ManualStock, LOW_STOCK_LIMIT } from '../../utils/stock';
 import { ConfirmDialog } from './ui';
 import { productsRu } from '../../data.ru';
 
@@ -274,6 +275,51 @@ const ProductEditor: React.FC<Props> = ({ product, isNew, onClose, onSave, exist
                   <Plus size={16} /> Hajm qo'shish
                 </button>
               </div>
+
+              {/* Ombor holati — do'konda mahsulot kartasida ko'rinadi */}
+              {(() => {
+                const manual = manualStockOf(form);
+                const eta = etaOf(form) || '';
+                const tracked = variants.some(v => v.stock !== '');
+                const total = variants.reduce((a, v) => a + (Number(v.stock) || 0), 0);
+                const auto = !tracked ? 'Qoldiq kiritilmagan — "Omborda bor" ko\'rinadi' : total === 0 ? 'Qoldiq 0 — "Tugagan" ko\'rinadi' : total <= LOW_STOCK_LIMIT ? `Qoldiq ${total} dona — "Kam qoldi, ulgurib qoling!" ko'rinadi` : `Qoldiq ${total} dona — "Omborda bor" ko'rinadi`;
+                const OPTS: { v: ManualStock; title: string; desc: string; icon: React.ReactNode; tone: string }[] = [
+                  { v: null, title: 'Avtomatik', desc: auto, icon: <Wand2 size={16} />, tone: 'from-slate-500 to-slate-600' },
+                  { v: 'in', title: 'Yetarli bor', desc: 'Omborda bor — bemalol sotiladi', icon: <CheckCircle2 size={16} />, tone: 'from-emerald-500 to-teal-500' },
+                  { v: 'low', title: 'Kam qoldi', desc: '"Ulgurib qoling!" yozuvi chiqadi, sotiladi', icon: <Flame size={16} />, tone: 'from-orange-500 to-amber-500' },
+                  { v: 'soon', title: 'Tez orada keladi', desc: "Hozir yo'q — sotib bo'lmaydi, \"tez orada\" yoziladi", icon: <Truck size={16} />, tone: 'from-sky-500 to-blue-600' },
+                  { v: 'out', title: 'Tugagan', desc: "Sotib bo'lmaydi", icon: <XCircle size={16} />, tone: 'from-rose-500 to-red-600' },
+                ];
+                return (
+                  <div className="glass rounded-3xl p-4 sm:p-5">
+                    <label className={label}><Warehouse size={11} className="inline mr-1 -mt-0.5" />Ombor holati</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {OPTS.map(o => {
+                        const on = manual === o.v;
+                        return (
+                          <button type="button" key={o.v ?? 'auto'} onClick={() => set({ tags: withStock(form.tags, o.v, eta) })}
+                            className={`text-left rounded-2xl border p-3 flex gap-3 items-start transition ${on ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/50' : 'border-slate-900/10 dark:border-white/10 hover:border-blue-400'} ${o.v === null ? 'sm:col-span-2' : ''}`}>
+                            <span className={`w-8 h-8 rounded-xl bg-gradient-to-br ${o.tone} text-white flex items-center justify-center shrink-0`}>{o.icon}</span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-bold text-slate-900 dark:text-white">{o.title}</span>
+                              <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{o.desc}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {manual === 'soon' && (
+                      <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Taxminiy kelish sanasi (ixtiyoriy):</span>
+                        <input type="date" className="field px-3 py-2 text-sm sm:w-48" value={eta} min={new Date().toISOString().slice(0, 10)}
+                          onChange={e => set({ tags: withStock(form.tags, 'soon', e.target.value) })} />
+                        {eta && <button type="button" onClick={() => set({ tags: withStock(form.tags, 'soon', null) })} className="text-xs font-bold text-red-600 dark:text-red-400">Sanani olib tashlash</button>}
+                      </div>
+                    )}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">"Avtomatik" — holat yuqoridagi qoldiq soniga qarab o'zi o'zgaradi. Qo'lda tanlangan holat qoldiqdan ustun turadi.</p>
+                  </div>
+                );
+              })()}
 
               {/* Tavsif */}
               <div>

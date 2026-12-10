@@ -81,7 +81,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
     setFormData(prev => ({ ...prev, phone: res }));
   };
 
-  // Chiroyli PDF chek (Roboto shrifti, Fortex dizayni) — utils/pdf.ts
+  // Chiroyli PDF chek (Roboto shrifti, Avto Qon dizayni) — utils/pdf.ts
   const generatePDF = (order: Order) => {
     // PDF kutubxonasi (jsPDF + shriftlar) faqat shu yerda yuklanadi — asosiy sahifa yengil qoladi
     import('../utils/pdf')

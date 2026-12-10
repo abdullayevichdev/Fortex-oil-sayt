@@ -22,7 +22,7 @@ const Footer: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mb-12">
               {/* Company Info */}
               <div className="reveal">
-                <h3 className="text-3xl font-black italic tracking-tighter text-white mb-5">FORTEX<span className="text-shimmer">.UZ</span></h3>
+                <h3 className="text-3xl font-black italic tracking-tighter text-white mb-5">AVTO <span className="text-shimmer">QON</span></h3>
                 <p className="mb-6 leading-relaxed">
                   {t('footer_about_desc')}
                 </p>

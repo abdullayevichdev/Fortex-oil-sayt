@@ -46,7 +46,7 @@ const BookingsManager: React.FC<Props> = ({ bookings, freshIds, available, onSta
           <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input className="field pl-11 pr-4 py-2.5 text-sm" placeholder="Ism, telefon yoki avtomobil…" value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        <button onClick={() => downloadCSV(`fortex-yozilishlar-${new Date().toISOString().slice(0, 10)}.csv`, [
+        <button onClick={() => downloadCSV(`avto-qon-yozilishlar-${new Date().toISOString().slice(0, 10)}.csv`, [
           ['Mijoz', 'Telefon', 'Avtomobil', 'Xizmat', 'Vaqt', 'Holat', 'Yuborilgan'],
           ...list.map(b => [b.name, b.phone, b.carModel, SERVICE[b.serviceType] || b.serviceType, fmtDateTime(b.date), STATUS[b.status].label, fmtDateTime(b.createdAt)]),
         ])} className="btn-glass px-4 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white">CSV</button>

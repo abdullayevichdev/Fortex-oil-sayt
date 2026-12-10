@@ -73,7 +73,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
               <Droplets size={16} className="text-white" />
             </span>
             <span className="text-xl sm:text-2xl font-black italic tracking-tighter text-white">
-              FORTEX<span className="text-shimmer">.UZ</span>
+              AVTO <span className="text-shimmer">QON</span>
             </span>
           </Link>
 

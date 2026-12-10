@@ -41,7 +41,7 @@ const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products, 
       .sort((a, b) => sort === 'amount' ? b.totalAmount - a.totalAmount : sort === 'old' ? +new Date(a.date) - +new Date(b.date) : +new Date(b.date) - +new Date(a.date));
   }, [orders, filter, q, sort]);
 
-  const exportCSV = () => downloadCSV(`fortex-buyurtmalar-${new Date().toISOString().slice(0, 10)}.csv`, [
+  const exportCSV = () => downloadCSV(`avto-qon-buyurtmalar-${new Date().toISOString().slice(0, 10)}.csv`, [
     ['ID', 'Sana', 'Mijoz', 'Telefon', "To'lov", 'Holat', 'Mahsulotlar', 'Jami (UZS)'],
     ...list.map(o => [o.id, new Date(o.date).toLocaleString('ru-RU'), o.customerName, o.phone, o.paymentMethod === 'card' ? 'Karta' : 'Naqd', STATUS_META[o.status].label,
       o.items.map(i => `${i.product.name} ${i.selectedLiter} x${i.quantity}`).join(' | '), o.totalAmount]),

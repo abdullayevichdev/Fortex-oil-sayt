@@ -4,8 +4,9 @@ import { categoryLabel } from '../../utils/i18n';
 import { Product, CATEGORIES } from '../../types';
 import { handleImageError, imgSrc } from '../../utils/image';
 import { fmt, fmtUZS, downloadCSV, Segmented, EmptyState, ConfirmDialog, totalStock, LOW_STOCK } from './ui';
+import { availabilityOf, isServiceTag, formatEta, StockState } from '../../utils/stock';
 
-type StockFilter = 'all' | 'low' | 'out';
+type StockFilter = 'all' | StockState;
 type Sort = 'name' | 'price' | 'sales' | 'stock';
 
 interface Props {
@@ -17,11 +18,16 @@ interface Props {
   onQuickStock: (p: Product, index: number, delta: number) => void;
 }
 
-const StockBadge: React.FC<{ total: number | null }> = ({ total }) => {
-  if (total === null) return <span className="text-xs text-slate-400">Cheksiz</span>;
-  if (total === 0) return <span className="inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-0.5 border text-red-700 dark:text-red-300 bg-red-500/15 border-red-500/40"><AlertTriangle size={11} />Tugagan</span>;
-  if (total <= LOW_STOCK) return <span className="inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-0.5 border text-orange-700 dark:text-orange-300 bg-orange-400/15 border-orange-400/40"><AlertTriangle size={11} />{total} dona</span>;
-  return <span className="text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">{fmt(total)} dona</span>;
+/** Ombor holati belgisi (qo'lda tanlangan holat yoki qoldiq soni bo'yicha) */
+const StockBadge: React.FC<{ product: Product }> = ({ product }) => {
+  const a = availabilityOf(product);
+  const pill = 'inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-0.5 border whitespace-nowrap';
+  const hand = a.manual ? <span className="opacity-60 font-semibold" title="Qo'lda belgilangan">✎</span> : null;
+  if (a.state === 'soon') return <span className={`${pill} text-sky-700 dark:text-sky-300 bg-sky-500/15 border-sky-500/40`}>🚚 Tez orada{a.eta ? ` · ${formatEta(a.eta, 'uz')}` : ''}</span>;
+  if (a.state === 'out') return <span className={`${pill} text-red-700 dark:text-red-300 bg-red-500/15 border-red-500/40`}><AlertTriangle size={11} />Tugagan {hand}</span>;
+  if (a.state === 'low') return <span className={`${pill} text-orange-700 dark:text-orange-300 bg-orange-400/15 border-orange-400/40`}><AlertTriangle size={11} />{a.left !== null && !a.manual ? `${a.left} dona` : 'Kam qoldi'} {hand}</span>;
+  if (a.left === null) return <span className="text-xs text-slate-400">{a.manual ? <>Yetarli bor {hand}</> : 'Cheksiz'}</span>;
+  return <span className="text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">{fmt(a.left)} dona {hand}</span>;
 };
 
 const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate, onDelete, onQuickStock }) => {
@@ -47,9 +53,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
     const r = products.filter(p => {
       if (s && !p.name.toLowerCase().includes(s) && !p.id.toLowerCase().includes(s)) return false;
       if (cat !== 'all' && p.category !== cat) return false;
-      const t = totalStock(p.stock);
-      if (stock === 'low' && !(t !== null && t > 0 && t <= LOW_STOCK)) return false;
-      if (stock === 'out' && t !== 0) return false;
+      if (stock !== 'all' && availabilityOf(p).state !== stock) return false;
       return true;
     });
     const by: Record<Sort, (a: Product, b: Product) => number> = {
@@ -62,15 +66,16 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
   }, [products, q, cat, stock, sort]);
 
   const counts = useMemo(() => ({
-    low: products.filter(p => { const t = totalStock(p.stock); return t !== null && t > 0 && t <= LOW_STOCK; }).length,
-    out: products.filter(p => totalStock(p.stock) === 0).length,
+    low: products.filter(p => availabilityOf(p).state === 'low').length,
+    soon: products.filter(p => availabilityOf(p).state === 'soon').length,
+    out: products.filter(p => availabilityOf(p).state === 'out').length,
   }), [products]);
 
   const allChecked = list.length > 0 && list.every(p => selected.has(p.id));
   const toggle = (id: string) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const toggleAll = () => setSelected(allChecked ? new Set() : new Set(list.map(p => p.id)));
 
-  const exportCSV = () => downloadCSV(`fortex-mahsulotlar-${new Date().toISOString().slice(0, 10)}.csv`, [
+  const exportCSV = () => downloadCSV(`avto-qon-mahsulotlar-${new Date().toISOString().slice(0, 10)}.csv`, [
     ['ID', 'Nomi', 'Kategoriya', 'Hajm', 'Narx (UZS)', 'Qoldiq', 'Sotilgan', 'Belgilar'],
     ...products.flatMap(p => p.liters.map((l, i) => [p.id, p.name, p.category, l, p.price_uzs[i] ?? 0, p.stock?.[i] ?? '', p.sales || 0, p.tags.join(', ')])),
   ]);
@@ -139,6 +144,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
         <Segmented<StockFilter> size="sm" value={stock} onChange={setStock} options={[
           { value: 'all', label: `Hammasi · ${products.length}` },
           { value: 'low', label: `Kam qolgan · ${counts.low}` },
+          { value: 'soon', label: `Tez orada · ${counts.soon}` },
           { value: 'out', label: `Tugagan · ${counts.out}` },
         ]} />
         {selected.size > 0 ? (
@@ -175,7 +181,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
                         <span className="w-12 h-12 rounded-xl bg-white border border-slate-900/5 p-1 shrink-0 flex items-center justify-center"><img src={imgSrc(p.image_url)} alt="" onError={handleImageError} loading="lazy" className="max-w-full max-h-full object-contain" /></span>
                         <span className="min-w-0">
                           <span className="block font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate max-w-[260px]">{p.name}</span>
-                          <span className="block text-xs text-slate-500 dark:text-slate-400">{p.category}{p.tags.length ? ` · ${p.tags.join(', ')}` : ''}</span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">{p.category}{p.tags.filter(t => !isServiceTag(t)).length ? ` · ${p.tags.filter(t => !isServiceTag(t)).join(', ')}` : ''}</span>
                         </span>
                       </button>
                     </td>
@@ -186,7 +192,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
                         ))}
                       </div>
                     </td>
-                    <td className="px-3 py-3"><div className="flex items-center gap-3">{quickStock(p)}<StockBadge total={totalStock(p.stock)} /></div></td>
+                    <td className="px-3 py-3"><div className="flex items-center gap-3">{quickStock(p)}<StockBadge product={p} /></div></td>
                     <td className="px-3 py-3 text-right font-bold tabular-nums text-slate-700 dark:text-slate-200">{fmt(p.sales || 0)}</td>
                     <td className="px-3 py-3 pr-5"><div className="flex justify-end">{actions(p)}</div></td>
                   </tr>
@@ -215,7 +221,7 @@ const ProductsManager: React.FC<Props> = ({ products, onNew, onEdit, onDuplicate
                 {quickStock(p)}
                 {actions(p)}
               </div>
-              <StockBadge total={totalStock(p.stock)} />
+              <StockBadge product={p} />
             </div>
           ))}
         </div>
