@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { availabilityOf } from '../../utils/stock';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, LabelList } from 'recharts';
 import { Wallet, ShoppingBag, Receipt, PackageX, Table2, LineChart as LineIcon, AlertTriangle, ArrowRight, Package } from 'lucide-react';
 import { categoryLabel } from '../../utils/i18n';
@@ -82,9 +83,10 @@ const Dashboard: React.FC<Props> = ({ orders, products, onGoOrders, onEditProduc
     };
   }, [orders, days]);
 
+  // Qoldiq soni kam yoki qo'lda "Kam qoldi" / "Tugagan" deb belgilanganlar ("Tez orada keladi" — alohida holat)
   const lowStock = useMemo(() => products
-    .map(p => ({ p, total: totalStock(p.stock) }))
-    .filter(x => x.total !== null && x.total <= LOW_STOCK)
+    .map(p => ({ p, total: totalStock(p.stock), st: availabilityOf(p).state }))
+    .filter(x => x.st === 'low' || x.st === 'out')
     .sort((a, b) => (a.total ?? 0) - (b.total ?? 0)), [products]);
 
   const recent = useMemo(() => [...orders].sort((a, b) => +new Date(b.date) - +new Date(a.date)).slice(0, 5), [orders]);
@@ -242,13 +244,13 @@ const Dashboard: React.FC<Props> = ({ orders, products, onGoOrders, onEditProduc
         <SectionCard title="Omborda kam qolganlar" subtitle={`Qoldiq ${LOW_STOCK} donadan kam`}>
           {lowStock.length ? (
             <ul className="space-y-2 max-h-[280px] overflow-y-auto scrollbar-thin pr-1">
-              {lowStock.map(({ p, total }) => (
+              {lowStock.map(({ p, total, st }) => (
                 <li key={p.id}>
                   <button onClick={() => onEditProduct(p)} className="w-full flex items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-white/50 dark:hover:bg-white/5 transition">
                     <img src={imgSrc(p.image_url)} alt="" onError={handleImageError} className="w-10 h-10 rounded-xl object-contain bg-white p-1 shrink-0" />
                     <span className="flex-1 min-w-0 text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{p.name}</span>
-                    <span className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-1 border ${total === 0 ? 'text-red-700 dark:text-red-300 bg-red-500/15 border-red-500/40' : 'text-orange-700 dark:text-orange-300 bg-orange-400/15 border-orange-400/40'}`}>
-                      <AlertTriangle size={12} /> {total === 0 ? 'Tugagan' : `${total} dona`}
+                    <span className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-1 border ${st === 'out' ? 'text-red-700 dark:text-red-300 bg-red-500/15 border-red-500/40' : 'text-orange-700 dark:text-orange-300 bg-orange-400/15 border-orange-400/40'}`}>
+                      <AlertTriangle size={12} /> {st === 'out' ? 'Tugagan' : total !== null ? `${total} dona` : 'Kam qoldi'}
                     </span>
                   </button>
                 </li>

@@ -265,7 +265,7 @@ const ServicesSection: React.FC = () => {
                                 )}
 
                                 <div className="glass-dark absolute bottom-5 left-5 right-5 rounded-2xl p-5 text-white">
-                                    <p className="text-xs uppercase tracking-[0.16em] text-blue-200 font-bold mb-1">FORTEX SERVICE</p>
+                                    <p className="text-xs uppercase tracking-[0.16em] text-blue-200 font-bold mb-1">AVTO QON SERVICE</p>
                                     <p className="font-bold text-xl leading-snug tracking-tight">{t('serv_title')}</p>
                                     {settings.service_badges.length > 0 && (
                                         <div className="mt-3 flex items-center gap-2 text-sm text-white/75">

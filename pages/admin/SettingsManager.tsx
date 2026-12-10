@@ -54,7 +54,7 @@ const SettingsManager: React.FC<Props> = ({ settings, onSave }) => {
       <SectionCard title="Karta orqali to'lov" subtitle="Savatda “Karta” tanlanganda va PDF chekda ko'rsatiladi">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {field('card_number', 'Karta raqami', <CreditCard size={16} />, '9860 0000 0000 0000')}
-          {field('card_holder', 'Karta egasi', <BadgeCheck size={16} />, 'Fortex MCHJ')}
+          {field('card_holder', 'Karta egasi', <BadgeCheck size={16} />, 'Avto Qon MCHJ')}
         </div>
       </SectionCard>
 

@@ -10,7 +10,7 @@ const fallbackSvg = (label: string) =>
     <path d="M150 100 h100 a30 30 0 0 1 30 30 v160 a40 40 0 0 1 -40 40 h-80 a40 40 0 0 1 -40 -40 v-160 a30 30 0 0 1 30 -30 z" fill="#e2e8f0"/>
     <rect x="140" y="170" width="120" height="70" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
   </g>
-  <text x="200" y="215" font-family="Arial, sans-serif" font-size="34" font-weight="bold" fill="#2563eb" text-anchor="middle">FORTEX</text>
+  <text x="200" y="215" font-family="Arial, sans-serif" font-size="34" font-weight="bold" fill="#2563eb" text-anchor="middle">AVTO QON</text>
   <text x="200" y="345" font-family="Arial, sans-serif" font-size="20" fill="#94a3b8" text-anchor="middle">${label}</text>
 </svg>`);
 

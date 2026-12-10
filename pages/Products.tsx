@@ -6,7 +6,8 @@ import { Search, Filter, Layers, Check, ChevronDown, SlidersHorizontal, X, Star,
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSearchParams } from 'react-router-dom';
 import { fetchReviews, createReview, subscribe } from '../services/api';
-import { stockOf, firstAvailableLiter, LOW_STOCK_LIMIT } from '../utils/stock';
+import { stockOf, firstAvailableLiter, availabilityOf } from '../utils/stock';
+import StockStatus from '../components/StockStatus';
 import { fitsOf } from '../utils/fits';
 import { categoryLabel, productName, productDescription, literLabel, fitLabel, serverError } from '../utils/i18n';
 import { handleImageError, imgSrc } from '../utils/image';
@@ -583,13 +584,10 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
 
               {(() => {
                 const left = stockOf(selectedProduct, selectedLiterForModal);
+                const soon = availabilityOf(selectedProduct).state === 'soon';
                 return (
                   <>
-                    {left !== null && (
-                      <p className={`mb-3 text-sm font-semibold ${left === 0 ? 'text-red-600 dark:text-red-400' : left <= LOW_STOCK_LIMIT ? 'text-orange-600 dark:text-orange-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                        {left === 0 ? t('stock_out') : left <= LOW_STOCK_LIMIT ? t('stock_low', { n: String(left) }) : t('stock_in')}
-                      </p>
-                    )}
+                    <div className="mb-3"><StockStatus product={selectedProduct} liter={selectedLiterForModal} size="md" /></div>
                     <button
                       onClick={() => {
                         addToCart(selectedProduct, selectedLiterForModal);
@@ -598,7 +596,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                       disabled={left === 0}
                       className="btn-glow w-full py-4 rounded-2xl font-bold flex items-center justify-center"
                     >
-                      <ShoppingCart size={19} className="mr-2" /> {left === 0 ? t('stock_out') : t('add_to_cart')}
+                      <ShoppingCart size={19} className="mr-2" /> {left === 0 ? (soon ? t('stock_soon') : t('stock_out')) : t('add_to_cart')}
                     </button>
                   </>
                 );

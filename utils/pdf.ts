@@ -42,7 +42,7 @@ const RECEIPT = {
     product: 'MAHSULOT', size: 'HAJM', price: 'NARX', qty: 'SONI', sum: 'SUMMA',
     items: (n: number) => `Mahsulotlar: ${n} dona`, total: 'JAMI', cardNumber: 'Karta raqami', cardPay: "KARTA ORQALI TO'LOV",
     thanks: 'Xaridingiz uchun rahmat!', callback: "Operatorimiz tez orada siz bilan bog'lanadi.", track: 'Buyurtma holatini kuzatish',
-    fileTitle: 'Fortex chek', status: STATUS_LABEL,
+    fileTitle: 'Avto Qon chek', status: STATUS_LABEL,
   },
   ru: {
     tagline: 'Профессиональные автомобильные масла', receipt: 'ЧЕК ЗАКАЗА', customer: 'КЛИЕНТ', name: 'Имя', phone: 'Телефон',
@@ -50,7 +50,7 @@ const RECEIPT = {
     product: 'ТОВАР', size: 'ОБЪЁМ', price: 'ЦЕНА', qty: 'КОЛ-ВО', sum: 'СУММА',
     items: (n: number) => `Товаров: ${n} шт.`, total: 'ИТОГО', cardNumber: 'Номер карты', cardPay: 'ОПЛАТА КАРТОЙ',
     thanks: 'Спасибо за покупку!', callback: 'Наш оператор скоро свяжется с вами.', track: 'Отследить статус заказа',
-    fileTitle: 'Чек Fortex', status: { Pending: 'Ожидает', Accepted: 'Принят', Ready: 'Готов', Cancelled: 'Отменён' } as Record<Order['status'], string>,
+    fileTitle: 'Чек Avto Qon', status: { Pending: 'Ожидает', Accepted: 'Принят', Ready: 'Готов', Cancelled: 'Отменён' } as Record<Order['status'], string>,
   },
 };
 
@@ -165,9 +165,9 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
 
   // Sarlavha
   headerBand(doc, 44);
-  font('bold', 24, C.white); doc.text('FORTEX', M, 21);
-  const fw = doc.getTextWidth('FORTEX');
-  font('bold', 24, [191, 219, 254]); doc.text('.UZ', M + fw, 21);
+  font('bold', 24, C.white); doc.text('AVTO ', M, 21);
+  const fw = doc.getTextWidth('AVTO ');
+  font('bold', 24, [191, 219, 254]); doc.text('QON', M + fw, 21);
   font('normal', 9.5, [224, 231, 255]); doc.text(clean(L.tagline), M, 28.5);
   font('medium', 8.5, [224, 231, 255]); doc.text(clean(settings.phone), M, 35);
 
@@ -254,8 +254,8 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
   }
 
   footer(doc, font, [settings.phone, settingText(settings.address, lang), settings.telegram?.replace(/^https?:\/\//, '')].filter(Boolean).join('  ·  '));
-  doc.setProperties({ title: `${L.fileTitle} #${order.id}`, author: 'FORTEX.UZ', subject: L.fileTitle });
-  doc.save(`fortex-${lang === 'ru' ? 'chek-ru' : 'chek'}-${order.id.replace('ORD-', '')}.pdf`);
+  doc.setProperties({ title: `${L.fileTitle} #${order.id}`, author: 'Avto Qon', subject: L.fileTitle });
+  doc.save(`avto-qon-${lang === 'ru' ? 'chek-ru' : 'chek'}-${order.id.replace('ORD-', '')}.pdf`);
 };
 
 /* =====================================================================
@@ -272,9 +272,9 @@ export const downloadReportPDF = async (opts: {
 
   // Sarlavha
   headerBand(doc, 40);
-  font('bold', 22, C.white); doc.text('FORTEX', M, 19);
-  const fw = doc.getTextWidth('FORTEX');
-  font('bold', 22, [191, 219, 254]); doc.text('.UZ', M + fw, 19);
+  font('bold', 22, C.white); doc.text('AVTO ', M, 19);
+  const fw = doc.getTextWidth('AVTO ');
+  font('bold', 22, [191, 219, 254]); doc.text('QON', M + fw, 19);
   font('medium', 11, [224, 231, 255]); doc.text('Statistika hisoboti', M, 28);
   font('normal', 8.5, [224, 231, 255]); doc.text(clean(`Tayyorlandi: ${dateLong(now)}`), W - M, 19, { align: 'right' });
   font('normal', 8.5, [224, 231, 255]); doc.text(clean(`Barcha davr · grafik: so'nggi ${days} kun`), W - M, 26, { align: 'right' });
@@ -427,7 +427,7 @@ export const downloadReportPDF = async (opts: {
   doc.setDrawColor(...C.muted); doc.setLineWidth(0.3); doc.line(M, y, M + 70, y);
   font('normal', 8, C.muted); doc.text('Mas’ul shaxs imzosi', M, y + 5);
 
-  footer(doc, font, `FORTEX.UZ · ${clean(settings.phone)} · ${clean(settings.address)}`);
-  doc.setProperties({ title: 'Fortex statistika hisoboti', author: 'FORTEX.UZ' });
-  doc.save(`fortex-hisobot-${now.toISOString().slice(0, 10)}.pdf`);
+  footer(doc, font, `AVTO QON · ${clean(settings.phone)} · ${clean(settings.address)}`);
+  doc.setProperties({ title: 'Avto Qon statistika hisoboti', author: 'Avto Qon' });
+  doc.save(`avto-qon-hisobot-${now.toISOString().slice(0, 10)}.pdf`);
 };
