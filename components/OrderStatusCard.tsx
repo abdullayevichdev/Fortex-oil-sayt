@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Clock, Loader, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
+import { Clock, Loader, CheckCircle2, XCircle, RefreshCw, CreditCard } from 'lucide-react';
+import { paymentUrl, OnlineProvider } from '../utils/payments';
 import { OrderStatusInfo, Order } from '../types';
 import { getOrderStatus } from '../services/api';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -12,7 +13,7 @@ const COLOR = { Pending: '#fbb315', Accepted: '#3b82f6', Ready: '#0aac23', Cance
  * Bitta buyurtmaning jonli holati. Har 10 soniyada va sahifaga qaytilganda serverdan tekshiriladi.
  * (Mijoz buyurtmalar jadvalini to'g'ridan-to'g'ri ko'ra olmaydi — faqat ID + telefon bilan o'z buyurtmasini.)
  */
-const OrderStatusCard: React.FC<{ orderId: string; phone: string; compact?: boolean; onMissing?: () => void }> = ({ orderId, phone, compact, onMissing }) => {
+const OrderStatusCard: React.FC<{ orderId: string; phone: string; compact?: boolean; onMissing?: () => void; actions?: React.ReactNode }> = ({ orderId, phone, compact, onMissing, actions }) => {
   const { t, language } = useLanguage();
   const [info, setInfo] = useState<OrderStatusInfo | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
@@ -71,6 +72,19 @@ const OrderStatusCard: React.FC<{ orderId: string; phone: string; compact?: bool
           <span>{t('status_Pending')}</span><span className="text-center">{t('status_Accepted')}</span><span className="text-right">{t('status_Ready')}</span>
         </div>
       )}
+
+      {(info.paymentMethod === 'click' || info.paymentMethod === 'payme') && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span data-pay-status={info.paymentStatus} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${info.paymentStatus === 'paid' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-400/15 text-amber-700 dark:text-amber-300'}`}>
+            <CreditCard size={13} /> {info.paymentMethod === 'click' ? 'Click' : 'Payme'} · {info.paymentStatus === 'paid' ? t('pay_status_paid') : t('pay_status_pending')}
+          </span>
+          {info.paymentStatus !== 'paid' && !cancelled && (() => {
+            const url = paymentUrl(info.paymentMethod as OnlineProvider, info.orderId, info.total, language);
+            return url ? <a href={url} className="btn-glow px-4 py-1.5 rounded-full text-xs font-bold">{t('pay_now')}</a> : null;
+          })()}
+        </div>
+      )}
+      {actions && <div className="mt-3">{actions}</div>}
 
       <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
         <span className="inline-flex items-center gap-1.5"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>{t('track_live')}</span>

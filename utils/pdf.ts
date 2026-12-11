@@ -188,7 +188,7 @@ export const downloadReceiptPDF = async (order: Order, settings: SiteSettings, t
     });
   };
   infoCard(M, L.customer, [[L.name, order.customerName], [L.phone, order.phone]]);
-  infoCard(M + cardW + 6, L.payment, [[L.payType, order.paymentMethod === 'card' ? L.card : L.cash], [L.statusTitle, '']]);
+  infoCard(M + cardW + 6, L.payment, [[L.payType, order.paymentMethod === 'cash' ? L.cash : order.paymentMethod === 'card' ? L.card : order.paymentMethod === 'click' ? 'Click' : 'Payme'], [L.statusTitle, '']]);
   pill(doc, font, M + cardW + 6 + cardW - 6 - (doc.getTextWidth(statusLabel) + 8), y + 23, statusLabel, STATUS_COLOR[order.status]);
 
   // Mahsulotlar jadvali

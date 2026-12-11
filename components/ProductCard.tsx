@@ -3,6 +3,7 @@ import { Product } from '../types';
 import { ShoppingCart, Eye, Tag, Star, Car } from 'lucide-react';
 import { isSoldOut, availabilityOf } from '../utils/stock';
 import StockStatus from './StockStatus';
+import { FavoriteButton, CompareButton } from './ProductActions';
 import { fitsOf } from '../utils/fits';
 import { handleImageError, imgSrc } from '../utils/image';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -34,6 +35,12 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, onViewD
           decoding="async"
           className="relative max-h-full max-w-full object-contain drop-shadow-[0_18px_20px_rgba(15,23,42,0.25)] transition duration-700 ease-out group-hover:scale-110 group-hover:-rotate-3 mix-blend-multiply"
         />
+
+        {/* Sevimlilar va taqqoslash */}
+        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex flex-col gap-1.5 z-[1]">
+          <FavoriteButton id={product.id} />
+          <CompareButton id={product.id} />
+        </div>
 
         {/* Tags */}
         <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-1.5 sm:gap-2">

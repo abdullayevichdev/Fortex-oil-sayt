@@ -5,6 +5,15 @@ import { downloadReceiptPDF } from '../../utils/pdf';
 import { handleImageError, imgSrc } from '../../utils/image';
 import { fmt, fmtUZS, fmtDateTime, timeAgo, downloadCSV, STATUS_META, STATUS_ORDER, StatusChip, EmptyState, useToast } from './ui';
 
+/** To'lov turi va (onlayn bo'lsa) holati */
+const payLabel = (o: Order) => {
+  if (o.paymentMethod === 'click' || o.paymentMethod === 'payme') {
+    const name = o.paymentMethod === 'click' ? 'Click' : 'Payme';
+    return `${name} · ${o.paymentStatus === 'paid' ? "to'langan ✓" : o.paymentStatus === 'cancelled' ? 'bekor' : 'kutilmoqda'}`;
+  }
+  return o.paymentMethod === 'card' ? 'Karta' : 'Naqd';
+};
+
 type Filter = 'all' | Order['status'];
 type Sort = 'new' | 'old' | 'amount';
 
@@ -43,7 +52,7 @@ const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products, 
 
   const exportCSV = () => downloadCSV(`avto-qon-buyurtmalar-${new Date().toISOString().slice(0, 10)}.csv`, [
     ['ID', 'Sana', 'Mijoz', 'Telefon', "To'lov", 'Holat', 'Mahsulotlar', 'Jami (UZS)'],
-    ...list.map(o => [o.id, new Date(o.date).toLocaleString('ru-RU'), o.customerName, o.phone, o.paymentMethod === 'card' ? 'Karta' : 'Naqd', STATUS_META[o.status].label,
+    ...list.map(o => [o.id, new Date(o.date).toLocaleString('ru-RU'), o.customerName, o.phone, payLabel(o), STATUS_META[o.status].label,
       o.items.map(i => `${i.product.name} ${i.selectedLiter} x${i.quantity}`).join(' | '), o.totalAmount]),
   ]);
 
@@ -116,7 +125,7 @@ const OrdersManager: React.FC<Props> = ({ orders, freshIds, onStatus, products, 
 
                   <div className="flex items-center justify-between lg:justify-end gap-3 flex-wrap">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
-                      {o.paymentMethod === 'card' ? <CreditCard size={14} /> : <Banknote size={14} />}{o.paymentMethod === 'card' ? 'Karta' : 'Naqd'}
+                      {o.paymentMethod === 'cash' ? <Banknote size={14} /> : <CreditCard size={14} />}{payLabel(o)}
                     </span>
                     <span className="text-lg font-black tracking-tight tabular-nums text-slate-900 dark:text-white">{fmtUZS(o.totalAmount)}</span>
                     {/* Holatni almashtirish */}

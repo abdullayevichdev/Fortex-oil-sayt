@@ -40,11 +40,13 @@ export interface Order {
   id: string;
   customerName: string;
   phone: string;
-  paymentMethod: 'cash' | 'card';
+  paymentMethod: 'cash' | 'card' | 'click' | 'payme';
   items: CartItem[];
   totalAmount: number;
   status: 'Pending' | 'Accepted' | 'Ready' | 'Cancelled';
   date: string;
+  /** Onlayn to'lov holati (Click/Payme) */
+  paymentStatus?: 'unpaid' | 'pending' | 'paid' | 'cancelled' | 'refunded';
 }
 
 export interface Booking {
@@ -144,4 +146,6 @@ export interface OrderStatusInfo {
   total: number;
   createdAt: string;
   itemsCount: number;
+  paymentMethod?: string;
+  paymentStatus?: string;
 }
