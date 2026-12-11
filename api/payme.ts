@@ -4,7 +4,7 @@
  *
  * Vercel → Settings → Environment Variables (faqat serverda, brauzerga chiqmaydi):
  *   PAYME_KEY                  — kassa kaliti (test rejimida test kaliti)
- *   SUPABASE_URL               — https://xxxx.supabase.co
+ *   (SUPABASE_URL ixtiyoriy — bo'lmasa VITE_SUPABASE_URL ishlatiladi)
  *   SUPABASE_SERVICE_ROLE_KEY  — Supabase "service_role" kaliti
  * Brauzer uchun (Vite): VITE_PAYME_MERCHANT_ID (kassa ID), test uchun VITE_PAYME_TEST=1
  */
@@ -32,7 +32,7 @@ const E = {
 };
 
 const db = () => {
-  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL), key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw E.system();
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 };

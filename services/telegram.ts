@@ -1,10 +1,12 @@
 import { Order, Booking, Review } from '../types';
 
-// Maxfiy ma'lumotlar .env faylidan olinadi (manbaga yozilmaydi)
-const BOT_TOKEN = import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '';
+// Faqat lokal rejim (Supabase'siz) uchun. Supabase ulanganda xabarlarni baza triggerlari yuboradi,
+// shuning uchun token build paytida butunlay olib tashlanadi — brauzer kodiga tushmaydi.
+const LOCAL_ONLY = !import.meta.env.VITE_SUPABASE_URL;
+const BOT_TOKEN = LOCAL_ONLY ? import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '' : '';
 
 // Admin xabar boradigan Telegram ID lar (.env da vergul bilan ajratilgan)
-const CHAT_IDS = (import.meta.env.VITE_TELEGRAM_CHAT_IDS || '')
+const CHAT_IDS = ((LOCAL_ONLY ? import.meta.env.VITE_TELEGRAM_CHAT_IDS : '') || '')
   .split(',')
   .map((id: string) => id.trim())
   .filter(Boolean);

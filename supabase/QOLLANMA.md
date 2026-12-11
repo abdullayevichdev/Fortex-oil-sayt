@@ -130,7 +130,7 @@ Shartnoma tuzilgach Vercel → Project → **Settings → Environment Variables*
 | `VITE_CLICK_SERVICE_ID`, `CLICK_SERVICE_ID` | Click kabineti → Service ID (ikkalasiga bir xil) | yo'q |
 | `VITE_CLICK_MERCHANT_ID` | Click kabineti → Merchant ID | yo'q |
 | `CLICK_SECRET_KEY` | Click kabineti → Secret key | **ha** |
-| `SUPABASE_URL` | Supabase → Project URL | yo'q |
+| `SUPABASE_URL` | ixtiyoriy — bo'lmasa `VITE_SUPABASE_URL` ishlatiladi | yo'q |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → `service_role` / secret kalit | **ha** |
 
 Kabinetlarda ko'rsatiladigan manzillar:
@@ -142,3 +142,5 @@ O'zgaruvchilarni qo'shgach **Redeploy** qiling. To'lov tugmalari faqat `VITE_...
 ## 10. Ilova (PWA)
 
 Sayt telefonga ilova sifatida o'rnatiladi: Android/Chrome'da "Ilovani o'rnatish" tugmasi chiqadi, iPhone'da Safari → **Ulashish → Bosh ekranga qo'shish**. Internet yo'q paytda ham ochiladi; yangi versiya chiqsa "Yangilash" taklifi ko'rinadi.
+
+> **Xavfsizlik:** `VITE_` bilan boshlanadigan o'zgaruvchilar brauzerga ochiq bo'ladi. Supabase ulangan saytda `VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_IDS`, `VITE_ADMIN_PASSWORD` kerak emas (Telegram xabarlarini baza yuboradi) va endi koddan avtomatik chiqarib tashlanadi. Ularni Vercel'dan o'chirib qo'yish mumkin.
