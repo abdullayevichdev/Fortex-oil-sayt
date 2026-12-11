@@ -258,7 +258,7 @@ export const getAdminSession = async (): Promise<boolean> => {
 
 export const adminSignIn = async (email: string, password: string): Promise<void> => {
   if (!supabase) {
-    const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD || '1980';
+    const adminPassword = (import.meta.env.VITE_SUPABASE_URL ? '' : import.meta.env.VITE_ADMIN_PASSWORD) || '1980';
     if (password !== adminPassword) throw new Error("Noto'g'ri kod");
     sessionStorage.setItem(AUTH_KEY, '1');
     return;

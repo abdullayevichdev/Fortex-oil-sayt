@@ -3,7 +3,7 @@
  * Click kabinetida: Prepare URL va Complete URL — ikkalasi ham https://<sayt>/api/click
  *
  * Vercel → Settings → Environment Variables (faqat serverda):
- *   CLICK_SECRET_KEY, CLICK_SERVICE_ID, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+ *   CLICK_SECRET_KEY, CLICK_SERVICE_ID, SUPABASE_SERVICE_ROLE_KEY (SUPABASE_URL ixtiyoriy)
  * Brauzer uchun (Vite): VITE_CLICK_SERVICE_ID, VITE_CLICK_MERCHANT_ID
  */
 import { createClient } from '@supabase/supabase-js';
@@ -18,13 +18,13 @@ type ErrKey = keyof typeof ERR;
 
 const json = (body: Record<string, unknown>) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-const db = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+const db = () => createClient((process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
 const md5 = (s: string) => createHash('md5').update(s).digest('hex');
 const safeEq = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export async function POST(request: Request): Promise<Response> {
   const secret = process.env.CLICK_SECRET_KEY, serviceId = process.env.CLICK_SERVICE_ID;
-  if (!secret || !serviceId || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!secret || !serviceId || !(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL) || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     console.error('click: env sozlanmagan');
     return json({ error: ERR.request[0], error_note: 'Merchant is not configured' });
   }
