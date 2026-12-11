@@ -1,15 +1,44 @@
-import React, { useState } from 'react';
-import { PackageSearch, Search, Hash, Phone } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { PackageSearch, Search, Hash, Phone, RotateCcw } from 'lucide-react';
+import { Product } from '../types';
+import { useToast } from '../pages/admin/ui';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getMyOrders, MyOrderRef } from '../services/api';
 import OrderStatusCard from '../components/OrderStatusCard';
 
 /** Mijoz buyurtmasini kuzatish: shu qurilmadan berilganlar avtomatik, boshqalari — ID + telefon bilan */
-const Track: React.FC = () => {
-  const { t, language } = useLanguage();
+interface TrackProps {
+  products: Product[];
+  addItemsToCart: (items: { product: Product; liter: string; qty: number }[]) => void;
+}
+
+const Track: React.FC<TrackProps> = ({ products, addItemsToCart }) => {
+  const { t } = useLanguage();
   const [mine] = useState<MyOrderRef[]>(() => getMyOrders());
   const [form, setForm] = useState({ id: '', phone: '+998 ' });
   const [query, setQuery] = useState<{ id: string; phone: string } | null>(null);
+  const navigate = useNavigate();
+  const { push } = useToast();
+  const [params] = useSearchParams();
+
+  // To'lov sahifasidan qaytganda (?order=ID) — shu buyurtma tepada ko'rsatiladi
+  const returnedId = params.get('order');
+  useEffect(() => {
+    if (returnedId) window.scrollTo({ top: 0 });
+  }, [returnedId]);
+  const ordered = returnedId ? [...mine].sort((a, b) => (a.id === returnedId ? -1 : b.id === returnedId ? 1 : 0)) : mine;
+
+  /** Qayta buyurtma: joriy narx va qoldiq bilan savatga qo'shiladi */
+  const reorder = (o: MyOrderRef) => {
+    const items = (o.items || []).flatMap(i => {
+      const product = products.find(p => p.id === i.productId);
+      return product && product.liters.includes(i.liter) ? [{ product, liter: i.liter, qty: i.qty }] : [];
+    });
+    if (!items.length) { push({ kind: 'warning', title: t('reorder_none') }); return; }
+    addItemsToCart(items);
+    navigate('/cart');
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +86,11 @@ const Track: React.FC = () => {
           <section className="mt-12">
             <h2 className="text-lg font-black tracking-tight text-slate-900 dark:text-white mb-4">{t('track_my_orders')}</h2>
             <div className="space-y-3">
-              {mine.map(o => <OrderStatusCard key={o.id} orderId={o.id} phone={o.phone} compact />)}
+              {ordered.map(o => (
+                <OrderStatusCard key={o.id} orderId={o.id} phone={o.phone} compact actions={o.items?.length ? (
+                  <button onClick={() => reorder(o)} data-reorder={o.id} className="btn-glass inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold text-slate-700 dark:text-white"><RotateCcw size={14} />{t('reorder')}</button>
+                ) : undefined} />
+              ))}
             </div>
           </section>
         )}

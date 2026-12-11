@@ -41,11 +41,11 @@ const productToRow = (p: Product) => ({
 
 type OrderRow = {
   id: string; customer_name: string; phone: string; payment_method: Order['paymentMethod'];
-  items: CartItem[]; total_amount: number; status: Order['status']; created_at: string;
+  items: CartItem[]; total_amount: number; status: Order['status']; created_at: string; payment_status?: Order['paymentStatus'];
 };
 const rowToOrder = (r: OrderRow): Order => ({
   id: r.id, customerName: r.customer_name, phone: r.phone, paymentMethod: r.payment_method,
-  items: r.items ?? [], totalAmount: Number(r.total_amount), status: r.status, date: r.created_at,
+  items: r.items ?? [], totalAmount: Number(r.total_amount), status: r.status, date: r.created_at, paymentStatus: r.payment_status,
 });
 
 /* ---------------- Mahsulotlar ---------------- */
@@ -312,10 +312,20 @@ export const fetchRatings = async (): Promise<RatingMap> => {
 
 /* ---------------- Mijoz: buyurtma holatini kuzatish ---------------- */
 const MY_ORDERS_KEY = 'fortex_my_orders';
-export interface MyOrderRef { id: string; phone: string; date: string; total: number }
+export interface MyOrderRef { id: string; phone: string; date: string; total: number; items?: { productId: string; liter: string; qty: number }[] }
 
 export const getMyOrders = (): MyOrderRef[] => {
-  try { return JSON.parse(localStorage.getItem(MY_ORDERS_KEY) || '[]'); } catch { return []; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(MY_ORDERS_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    // Eski buyurtmalar (mahsulotlar ro'yxatisiz): lokal rejimda brauzerdagi buyurtmadan tiklanadi
+    const localOrders = isSupabase ? [] : local.getOrders();
+    return raw.filter(o => o && typeof o.id === 'string').map((o: MyOrderRef) => {
+      if (o.items?.length) return o;
+      const found = localOrders.find(x => x.id === o.id);
+      return found ? { ...o, items: found.items.map(i => ({ productId: i.product.id, liter: i.selectedLiter, qty: i.quantity })) } : o;
+    });
+  } catch { return []; }
 };
 export const rememberMyOrder = (ref: MyOrderRef) => {
   try {
@@ -332,8 +342,8 @@ export const getOrderStatus = async (orderId: string, phone: string): Promise<Or
   }
   const { data, error } = await supabase.rpc('get_order_status', { p_order_id: orderId.trim(), p_phone: phone });
   if (error) fail(error);
-  const r = (data as { order_id: string; status: Order['status']; total: number; created_at: string; items_count: number }[])[0];
-  return r ? { orderId: r.order_id, status: r.status, total: Number(r.total), createdAt: r.created_at, itemsCount: r.items_count } : null;
+  const r = (data as { order_id: string; status: Order['status']; total: number; created_at: string; items_count: number; payment_method?: string; payment_status?: string }[])[0];
+  return r ? { orderId: r.order_id, status: r.status, total: Number(r.total), createdAt: r.created_at, itemsCount: r.items_count, paymentMethod: r.payment_method, paymentStatus: r.payment_status } : null;
 };
 
 /* ---------------- Admin: servisga yozilishlar ---------------- */

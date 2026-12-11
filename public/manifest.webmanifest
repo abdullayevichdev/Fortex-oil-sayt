@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Avto Qon — avtomobil moylari",
+  "short_name": "Avto Qon",
+  "description": "Avtomobil moylari, filtrlar va suyuqliklar: moy tanlash, buyurtma berish va kuzatish.",
+  "lang": "uz",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#05070f",
+  "theme_color": "#05070f",
+  "categories": ["shopping", "auto"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mahsulotlar", "short_name": "Katalog", "url": "/#/products", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Savatcha", "short_name": "Savat", "url": "/#/cart", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Buyurtmani kuzatish", "short_name": "Buyurtmam", "url": "/#/track", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

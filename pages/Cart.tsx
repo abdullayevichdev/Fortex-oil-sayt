@@ -3,6 +3,8 @@ import { CartItem, Order } from '../types';
 import { useSettings } from '../contexts/SettingsContext';
 import { Trash2, Plus, Minus, CheckCircle, CreditCard, Banknote, ShoppingBag, ArrowLeft, Loader2, AlertTriangle, Download } from 'lucide-react';
 import { placeOrder, rememberMyOrder } from '../services/api';
+import { onlineProviders, paymentUrl, OnlineProvider } from '../utils/payments';
+import { usePwa } from '../utils/pwa';
 import OrderStatusCard from '../components/OrderStatusCard';
 import { useLanguage } from '../contexts/LanguageContext';
 import { Link } from 'react-router-dom';
@@ -19,7 +21,7 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
   const [formData, setFormData] = useState({
     fullName: '',
     phone: '+998 ',
-    paymentMethod: 'cash' as 'cash' | 'card'
+    paymentMethod: 'cash' as Order['paymentMethod']
   });
   const [orderComplete, setOrderComplete] = useState<Order | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,12 +29,15 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
   const { t, language } = useLanguage();
   const settings = useSettings();
 
+  const online = onlineProviders();
+  const { online: isOnline } = usePwa();
   const totalAmount = cart.reduce((sum, item) => sum + (item.selectedPrice * item.quantity), 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setSubmitError('');
+    if (!navigator.onLine) { setSubmitError(t('offline_order')); return; }
     if (formData.phone.replace(/\D/g, '').length < 12) {
       setSubmitError(t('err_phone_full'));
       return;
@@ -46,10 +51,15 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
         paymentMethod: formData.paymentMethod,
         items: cart,
       });
-      rememberMyOrder({ id: order.id, phone: order.phone, date: order.date, total: order.totalAmount });
+      rememberMyOrder({ id: order.id, phone: order.phone, date: order.date, total: order.totalAmount, items: order.items.map(i => ({ productId: i.product.id, liter: i.selectedLiter, qty: i.quantity })) });
+      clearCart();
+      // Onlayn to'lov: to'g'ridan-to'g'ri to'lov sahifasiga (qaytgach "Buyurtmalarim"da holati ko'rinadi)
+      if (order.paymentMethod === 'click' || order.paymentMethod === 'payme') {
+        const url = paymentUrl(order.paymentMethod, order.id, order.totalAmount, language);
+        if (url) { setOrderComplete(order); window.location.assign(url); return; }
+      }
       generatePDF(order);
       setOrderComplete(order);
-      clearCart();
     } catch (err: any) {
       console.error('Buyurtma xatosi:', err);
       setSubmitError(serverError(err?.message, language) || t('err_order_failed'));
@@ -258,6 +268,19 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
                       <span className="text-sm font-bold">{t('cart_card')}</span>
                     </label>
                   </div>
+                  {online.length > 0 && (
+                    <div className={`grid gap-3 mt-3 ${online.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                      {online.map(pr => (
+                        <label key={pr} className={payOption(formData.paymentMethod === pr)} data-pay={pr}>
+                          <input type="radio" name="payment" value={pr} className="hidden" checked={formData.paymentMethod === pr}
+                            onChange={() => setFormData({ ...formData, paymentMethod: pr as OnlineProvider })} disabled={isSubmitting} />
+                          <span className={`mb-1.5 px-2.5 py-1 rounded-lg text-xs font-black text-white ${pr === 'click' ? 'bg-[#0b7cff]' : 'bg-[#00b7c2]'}`}>{pr === 'click' ? 'CLICK' : 'payme'}</span>
+                          <span className="text-sm font-bold">{pr === 'click' ? t('pay_click') : t('pay_payme')}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {(formData.paymentMethod === 'click' || formData.paymentMethod === 'payme') && <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">{t('pay_online_hint')}</p>}
                 </div>
 
                 {formData.paymentMethod === 'card' && (
@@ -281,9 +304,15 @@ const Cart: React.FC<CartProps> = ({ cart, updateQuantity, clearCart }) => {
                   </div>
                 )}
 
+                {!isOnline && !submitError && (
+                  <div role="status" className="flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm font-medium text-amber-800 dark:text-amber-200">
+                    <AlertTriangle size={18} className="shrink-0 mt-0.5" /> {t('offline_order')}
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !isOnline}
                   className="btn-glow w-full font-bold py-4 rounded-2xl mt-2 flex items-center justify-center"
                 >
                   {isSubmitting ? (

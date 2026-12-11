@@ -8,6 +8,8 @@ import { useSearchParams } from 'react-router-dom';
 import { fetchReviews, createReview, subscribe } from '../services/api';
 import { stockOf, firstAvailableLiter, availabilityOf } from '../utils/stock';
 import StockStatus from '../components/StockStatus';
+import { FavoriteButton, CompareButton, NotifyMe } from '../components/ProductActions';
+import { favorites } from '../utils/localStore';
 import { fitsOf } from '../utils/fits';
 import { categoryLabel, productName, productDescription, literLabel, fitLabel, serverError } from '../utils/i18n';
 import { handleImageError, imgSrc } from '../utils/image';
@@ -65,10 +67,12 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const { t, language } = useLanguage();
+  const favIds = favorites.use();
 
   // Bosh sahifadan "Ko'rish" bosilganda (?p=ID) aynan shu mahsulot oynasi ochiladi
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
+    if (searchParams.get('fav') === '1') { setSelectedCategory('Favorites'); setSearchParams({}, { replace: true }); return; }
     const id = searchParams.get('p');
     if (!id || !products.length) return;
     const found = products.find(p => p.id === id);
@@ -161,7 +165,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
   const filteredProducts = useMemo(() => {
     let result = products.filter(product => {
       // Category
-      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory || (selectedCategory === 'Favorites' && favIds.includes(product.id));
 
       // Search
       // Nomi yoki mos avtomobil bo'yicha (masalan: "matiz" -> Matiz filtri)
@@ -190,7 +194,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
     }
 
     return result;
-  }, [products, selectedCategory, searchQuery, selectedBrands, selectedViscosities, sortOption, language]);
+  }, [products, selectedCategory, searchQuery, selectedBrands, selectedViscosities, sortOption, language, favIds]);
 
   const toggleBrand = (brand: string) => {
     setSelectedBrands(prev =>
@@ -268,7 +272,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
       <div className={panel}>
         <h3 className={panelTitle}><Filter size={17} className="mr-2 text-blue-500" /> {t('filters_categories')}</h3>
         <div className="space-y-1">
-          {['All', ...Object.values(CATEGORIES)].map(cat => {
+          {['All', ...(favIds.length ? ['Favorites'] : []), ...Object.values(CATEGORIES)].map(cat => {
             const active = selectedCategory === cat;
             return (
               <button
@@ -278,7 +282,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                   ? 'text-white bg-gradient-to-r from-blue-500 to-indigo-500 shadow-[0_6px_20px_-4px_rgba(59,130,246,0.6),inset_0_1px_0_rgba(255,255,255,0.3)]'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-white/5 hover:translate-x-1'}`}
               >
-                {cat === 'All' ? t('prod_all') : categoryLabel(cat, language)}
+                {cat === 'All' ? t('prod_all') : cat === 'Favorites' ? `♥ ${t('fav_title')} (${favIds.length})` : categoryLabel(cat, language)}
               </button>
             );
           })}
@@ -484,7 +488,10 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
             </div>
             <div>
               <span className="eyebrow mb-3">{categoryLabel(selectedProduct.category, language)}</span>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white mt-3 mb-5 leading-tight">{productName(selectedProduct, language)}</h2>
+              <div className="flex items-start gap-3 mt-3 mb-5">
+                <h2 className="flex-1 min-w-0 text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">{productName(selectedProduct, language)}</h2>
+                <div className="flex gap-1.5 shrink-0"><FavoriteButton id={selectedProduct.id} /><CompareButton id={selectedProduct.id} /></div>
+              </div>
 
               <div className="glass p-5 rounded-2xl mb-6">
                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-3 font-medium">{t('available_sizes')}</p>
@@ -598,6 +605,7 @@ const Products: React.FC<ProductsProps> = ({ products, addToCart, loading = fals
                     >
                       <ShoppingCart size={19} className="mr-2" /> {left === 0 ? (soon ? t('stock_soon') : t('stock_out')) : t('add_to_cart')}
                     </button>
+                    {left === 0 && <div className="mt-3"><NotifyMe key={`${selectedProduct.id}-${selectedLiterForModal}`} productId={selectedProduct.id} liter={selectedLiterForModal || null} /></div>}
                   </>
                 );
               })()}

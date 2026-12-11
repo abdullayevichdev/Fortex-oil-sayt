@@ -2,6 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { initPwa } from './utils/pwa';
+
+// PWA: service worker, o'rnatish va yangilanish hodisalari — sahifa chizilishidan oldin tinglanadi
+initPwa();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

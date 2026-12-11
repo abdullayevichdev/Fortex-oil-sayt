@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadReportPDF } from '../utils/pdf';
-import { LayoutDashboard, Package, ShoppingBag, LogOut, CalendarClock, MessageSquare, Settings2, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink, Loader2, Mail, KeyRound, Database } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingBag, LogOut, CalendarClock, MessageSquare, Settings2, Lock, Home, FileText, RefreshCw, Sun, Moon, Droplets, ExternalLink, Loader2, Mail, KeyRound, Database, BellRing, History, Truck, FileSpreadsheet, Users, Contact, MoreHorizontal, X } from 'lucide-react';
+import { AlertsManager, StockManager, SuppliersManager, ImportManager, TeamManager, CustomersManager } from './admin/MoreManagers';
+import { fetchMyRole, AdminRole, ROLE_LABEL, fetchStockAlerts, fetchCosts, fetchOrderCosts, profitOf, CostRow } from '../services/extra';
 import { Product, Order } from '../types';
 import {
   getCachedProducts, fetchProducts, fetchOrders, saveProduct, restoreProducts, deleteProducts, updateOrderStatus, resetStatistics,
@@ -23,7 +25,15 @@ import { ToastProvider, useToast, ConfirmDialog, fmt, fmtUZS, STATUS_META, STATU
 import { useLanguage } from '../contexts/LanguageContext';
 import { serverError } from '../utils/i18n';
 
-type Tab = 'dashboard' | 'products' | 'orders' | 'bookings' | 'reviews' | 'settings';
+type Tab = 'dashboard' | 'products' | 'orders' | 'bookings' | 'reviews' | 'settings' | 'alerts' | 'stock' | 'suppliers' | 'import' | 'customers' | 'team';
+
+/** Qaysi rol qaysi bo'limni ko'radi (bazadagi RLS ham xuddi shunday cheklaydi) */
+const TAB_ROLES: Record<Tab, AdminRole[]> = {
+  dashboard: ['owner', 'manager', 'seller'], orders: ['owner', 'manager', 'seller'], bookings: ['owner', 'manager', 'seller'], alerts: ['owner', 'manager', 'seller'],
+  products: ['owner', 'manager', 'seller'], customers: ['owner', 'manager', 'seller'], stock: ['owner', 'manager', 'seller'],
+  reviews: ['owner', 'manager'], suppliers: ['owner', 'manager'], import: ['owner', 'manager'],
+  settings: ['owner'], team: ['owner'],
+};
 
 /* ================= Kirish oynasi ================= */
 const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
@@ -106,8 +116,16 @@ const Login: React.FC<{ onOk: () => void }> = ({ onOk }) => {
 };
 
 /* ================= Panel ================= */
-const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
-  const [tab, setTab] = useState<Tab>('dashboard');
+const Panel: React.FC<{ onLogout: () => void; role: AdminRole }> = ({ onLogout, role }) => {
+  const [tab, setTabRaw] = useState<Tab>('dashboard');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const setTab = useCallback((t: Tab) => { setTabRaw(t); setMoreOpen(false); }, []);
+  const can = (t: Tab) => TAB_ROLES[t].includes(role);
+  const canEditProducts = role !== 'seller';
+  const [extraKey, setExtraKey] = useState(0);
+  const [alertsNew, setAlertsNew] = useState(0);
+  const [costs, setCosts] = useState<CostRow[]>([]);
+  const [orderCosts, setOrderCosts] = useState<Record<string, { cost: number; known: boolean }>>({});
   const [products, setProducts] = useState<Product[]>(() => getCachedProducts());
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,8 +172,19 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     Promise.all([refreshProducts(), refreshOrders(), refreshBookings(), refreshReviews(), refreshSettings()]).finally(() => setLoading(false));
   }, [refreshProducts, refreshOrders, refreshBookings, refreshReviews, refreshSettings]);
 
+  // Xabarnomalar soni va foyda uchun tannarx (08-SQL bo'lmasa jim o'tadi)
+  const refreshExtras = useCallback(async () => {
+    fetchStockAlerts().then(a => setAlertsNew(a.filter(x => x.status === 'new').length)).catch(() => setAlertsNew(0));
+    if (role !== 'seller') {
+      fetchCosts().then(setCosts).catch(() => setCosts([]));
+      fetchOrderCosts().then(setOrderCosts).catch(() => setOrderCosts({}));
+    }
+  }, [role]);
+  useEffect(() => { refreshExtras(); }, [refreshExtras, extraKey]);
+  const profit = useMemo(() => (role === 'seller' || !costs.length ? null : profitOf(orders, costs, orderCosts)), [role, orders, costs, orderCosts]);
+
   useEffect(() => subscribe(async change => {
-    if (change.kind === 'products') await refreshProducts();
+    if (change.kind === 'products') { await refreshProducts(); setExtraKey(k => k + 1); }
     if (change.kind === 'settings') await refreshSettings();
     if (change.kind === 'bookings') {
       const before = new Set(bookingsRef.current.map(b => b.id));
@@ -176,6 +205,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
       }
     }
     if (change.kind === 'orders') {
+      setExtraKey(k => k + 1);
       const next = await refreshOrders();
       if (change.reason === 'new-order' && change.orderId && next) {
         const o = next.find(x => x.id === change.orderId);
@@ -321,21 +351,40 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     }
   };
 
-  const nav: { id: Tab; label: string; icon: React.ElementType; badge?: number }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'products', label: 'Mahsulotlar', icon: Package, badge: products.length },
-    { id: 'orders', label: 'Buyurtmalar', icon: ShoppingBag, badge: pending || undefined },
-    { id: 'bookings', label: 'Yozilishlar', icon: CalendarClock, badge: bookings.filter(b => b.status === 'new').length || undefined },
-    { id: 'reviews', label: 'Izohlar', icon: MessageSquare, badge: reviews.length || undefined },
-    { id: 'settings', label: 'Sozlamalar', icon: Settings2 },
+  const allNav: { id: Tab; label: string; icon: React.ElementType; badge?: number; group: 'main' | 'shop' | 'admin' }[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'main' },
+    { id: 'orders', label: 'Buyurtmalar', icon: ShoppingBag, badge: pending || undefined, group: 'main' },
+    { id: 'products', label: 'Mahsulotlar', icon: Package, badge: products.length, group: 'main' },
+    { id: 'bookings', label: 'Yozilishlar', icon: CalendarClock, badge: bookings.filter(b => b.status === 'new').length || undefined, group: 'main' },
+    { id: 'alerts', label: 'Xabarnomalar', icon: BellRing, badge: alertsNew || undefined, group: 'shop' },
+    { id: 'stock', label: 'Ombor tarixi', icon: History, group: 'shop' },
+    { id: 'suppliers', label: "Ta'minot va tannarx", icon: Truck, group: 'shop' },
+    { id: 'import', label: 'Excel import', icon: FileSpreadsheet, group: 'shop' },
+    { id: 'customers', label: 'Mijozlar', icon: Contact, group: 'shop' },
+    { id: 'reviews', label: 'Izohlar', icon: MessageSquare, badge: reviews.length || undefined, group: 'admin' },
+    { id: 'team', label: 'Jamoa', icon: Users, group: 'admin' },
+    { id: 'settings', label: 'Sozlamalar', icon: Settings2, group: 'admin' },
   ];
+  const nav = allNav.filter(n => can(n.id));
+  // Mobil pastki menyu: 4 ta asosiy + "Yana"
+  const mobileMain = nav.filter(n => n.group === 'main').slice(0, 4);
+  const mobileMore = nav.filter(n => !mobileMain.includes(n));
+  // Ruxsat yo'q bo'limda qolib ketmaslik (rol o'zgarsa)
+  useEffect(() => { if (!can(tab)) setTabRaw('dashboard'); }, [role, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const titles: Record<Tab, { title: string; sub: string }> = {
     dashboard: { title: 'Umumiy statistika', sub: 'Savdo, buyurtmalar va ombor holati' },
-    products: { title: 'Mahsulotlar', sub: `${products.length} ta mahsulot · qo'shish, tahrirlash, ombor` },
+    products: { title: 'Mahsulotlar', sub: `${products.length} ta mahsulot${canEditProducts ? " · qo'shish, tahrirlash, ombor" : " · faqat ko'rish"}` },
     orders: { title: 'Buyurtmalar', sub: `${orders.length} ta buyurtma · ${pending} ta kutilmoqda` },
     bookings: { title: 'Servisga yozilishlar', sub: `${bookings.length} ta · ${bookings.filter(b => b.status === 'new').length} ta yangi` },
     reviews: { title: 'Izohlar', sub: `${reviews.length} ta izoh · moderatsiya` },
     settings: { title: 'Sozlamalar', sub: 'Aloqa, karta, nishonlar — saqlangach saytda darhol yangilanadi' },
+    alerts: { title: 'Kelganda xabar bering', sub: `${alertsNew} ta yangi so'rov` },
+    stock: { title: 'Ombor tarixi', sub: 'Kirim, sotuv, bekor qilish, inventarizatsiya' },
+    suppliers: { title: "Ta'minotchilar va tannarx", sub: 'Foyda hisobi uchun' },
+    import: { title: 'Excel import', sub: 'Narx, qoldiq va tannarxni ommaviy yangilash' },
+    customers: { title: 'Mijozlar', sub: 'Buyurtmalardan yig\'ilgan baza' },
+    team: { title: 'Jamoa va rollar', sub: 'Xodimlar va ularning huquqlari' },
   };
 
   const syncTime = useMemo(() => lastSync.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), [lastSync]);
@@ -353,18 +402,18 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_20px_rgba(59,130,246,0.6)]"><Droplets size={17} /></span>
             <div>
               <span className="text-xl font-black italic tracking-tighter">AVTO <span className="text-shimmer">QON</span></span>
-              <p className="text-[10px] text-white/40 uppercase tracking-[0.2em] -mt-0.5">Boshqaruv paneli</p>
+              <p className="text-[10px] text-white/40 uppercase tracking-[0.2em] -mt-0.5">Boshqaruv paneli · <span data-role={role}>{ROLE_LABEL[role]}</span></p>
             </div>
           </div>
-          <nav className="relative flex-1 px-3 space-y-1">
+          <nav className="relative flex-1 px-3 space-y-1 overflow-y-auto no-scrollbar">
             <p className="px-3 text-[10px] font-bold text-white/35 uppercase tracking-[0.2em] mb-2 mt-2">Menyu</p>
             {nav.map(n => {
               const Icon = n.icon; const on = tab === n.id;
               return (
                 <button key={n.id} onClick={() => setTab(n.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-300 ${on ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(59,130,246,0.5),inset_0_1px_0_rgba(255,255,255,0.3)]' : 'text-white/60 hover:bg-white/5 hover:text-white'}`}>
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all duration-300 ${on ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-[0_0_24px_rgba(59,130,246,0.5),inset_0_1px_0_rgba(255,255,255,0.3)]' : 'text-white/60 hover:bg-white/5 hover:text-white'}`}>
                   <Icon size={18} /> <span className="flex-1 text-left">{n.label}</span>
-                  {n.badge !== undefined && <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${on ? 'bg-white/20' : n.id === 'orders' ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10'}`}>{n.badge}</span>}
+                  {n.badge !== undefined && <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${on ? 'bg-white/20' : n.id === 'orders' || n.id === 'alerts' ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10'}`}>{n.badge}</span>}
                 </button>
               );
             })}
@@ -401,7 +450,7 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             {tab === 'dashboard' && (
               <>
                 <button onClick={exportPDF} className="btn-glass hidden sm:flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white"><FileText size={16} />PDF hisobot</button>
-                <button onClick={() => setConfirmReset(true)} className="hidden sm:flex items-center gap-1.5 px-3 py-2.5 rounded-full text-sm font-bold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition" title="Statistikani tozalash"><RefreshCw size={16} /><span className="hidden xl:inline">Tozalash</span></button>
+                {role === 'owner' && <button onClick={() => setConfirmReset(true)} className="hidden sm:flex items-center gap-1.5 px-3 py-2.5 rounded-full text-sm font-bold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition" title="Statistikani tozalash"><RefreshCw size={16} /><span className="hidden xl:inline">Tozalash</span></button>}
               </>
             )}
             <button onClick={toggleTheme} className="btn-glass w-10 h-10 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-200" aria-label="Mavzu">
@@ -416,12 +465,19 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             <>
               <div className="sm:hidden flex gap-2 mb-4">
                 <button onClick={exportPDF} className="btn-glass flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-white"><FileText size={15} />PDF</button>
-                <button onClick={() => setConfirmReset(true)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-sm font-bold text-red-600 bg-red-500/10"><RefreshCw size={15} />Tozalash</button>
+                {role === 'owner' && <button onClick={() => setConfirmReset(true)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-full text-sm font-bold text-red-600 bg-red-500/10"><RefreshCw size={15} />Tozalash</button>}
               </div>
-              <Dashboard orders={orders} products={products} onGoOrders={() => setTab('orders')} onEditProduct={openEdit} />
+              {profit && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5" data-profit>
+                  <div className="glass rounded-[24px] p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Sof foyda</p><p className={`text-2xl font-black mt-1 ${profit.profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600'}`}>{fmtUZS(profit.profit)}</p><p className="text-xs text-slate-500 mt-1">Bekor qilinganlarsiz, tannarxi ma'lum sotuvlar bo'yicha</p></div>
+                  <div className="glass rounded-[24px] p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Ustama (marja)</p><p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{(profit.margin * 100).toFixed(1)}%</p><p className="text-xs text-slate-500 mt-1">Tannarx: {fmtUZS(profit.cost)}</p></div>
+                  <div className="glass rounded-[24px] p-5"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Hisobga olingan savdo</p><p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{profit.revenue ? Math.round(profit.coveredRevenue / profit.revenue * 100) : 0}%</p><p className="text-xs text-slate-500 mt-1">{fmtUZS(profit.coveredRevenue)} / {fmtUZS(profit.revenue)}{profit.coveredRevenue < profit.revenue ? " — qolgani uchun tannarx kiriting" : ''}</p></div>
+                </div>
+              )}
+              <Dashboard orders={orders} products={products} onGoOrders={() => setTab('orders')} onEditProduct={canEditProducts ? openEdit : () => setTab('products')} />
             </>
           )}
-          {tab === 'products' && missingProducts.length > 0 && (
+          {tab === 'products' && canEditProducts && missingProducts.length > 0 && (
             <div className="glass glow-border rounded-[24px] p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center gap-3 animate-scale-in">
               <span className="glow-halo"></span>
               <div className="flex-1 min-w-0">
@@ -434,18 +490,24 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             </div>
           )}
           {tab === 'products' && (
-            <ProductsManager products={products} onNew={openNew} onEdit={openEdit} onDuplicate={duplicate} onDelete={handleDelete} onQuickStock={handleQuickStock} />
+            <ProductsManager products={products} onNew={canEditProducts ? openNew : () => push({ kind: 'warning', title: "Sotuvchi roli mahsulot qo'sha olmaydi" })} onEdit={canEditProducts ? openEdit : () => push({ kind: 'warning', title: "Sotuvchi roli mahsulotni o'zgartira olmaydi" })} onDuplicate={canEditProducts ? duplicate : () => undefined} onDelete={canEditProducts ? handleDelete : async () => undefined} onQuickStock={canEditProducts ? handleQuickStock : async () => undefined} />
           )}
           {tab === 'orders' && <OrdersManager orders={orders} freshIds={freshIds} onStatus={handleStatus} products={products} settings={settings} />}
           {tab === 'bookings' && <BookingsManager bookings={bookings} freshIds={freshIds} available={supa} onStatus={handleBookingStatus} onDelete={handleBookingDelete} />}
           {tab === 'reviews' && <ReviewsManager reviews={reviews} freshIds={freshIds} available={supa} onApprove={handleReviewApprove} onDelete={handleReviewDelete} />}
           {tab === 'settings' && <SettingsManager settings={settings} onSave={handleSaveSettings} />}
+          {tab === 'alerts' && <AlertsManager products={products} refreshKey={extraKey} />}
+          {tab === 'stock' && <StockManager products={products} refreshKey={extraKey} canEdit={canEditProducts} suppliersAllowed={canEditProducts} onChanged={() => { refreshProducts(); setExtraKey(k => k + 1); }} />}
+          {tab === 'suppliers' && <SuppliersManager products={products} refreshKey={extraKey} />}
+          {tab === 'import' && <ImportManager products={products} costsAllowed={canEditProducts} onDone={() => { refreshProducts(); setExtraKey(k => k + 1); }} />}
+          {tab === 'customers' && <CustomersManager orders={orders} />}
+          {tab === 'team' && <TeamManager />}
         </main>
       </div>
 
-      {/* Mobil pastki menyu */}
-      <nav className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-6 p-1" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
-        {nav.map(n => {
+      {/* Mobil pastki menyu: 4 ta asosiy + "Yana" */}
+      <nav className="md:hidden fixed bottom-[max(12px,env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-[24px] bg-slate-950/80 border border-white/10 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.6)] grid grid-cols-5 p-1" style={{ backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}>
+        {mobileMain.map(n => {
           const Icon = n.icon; const on = tab === n.id;
           return (
             <button key={n.id} onClick={() => setTab(n.id)} aria-label={n.label} className={`relative flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[9px] font-bold transition min-w-0 ${on ? 'text-white bg-white/10' : 'text-white/50'}`}>
@@ -455,7 +517,26 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
             </button>
           );
         })}
+        <button onClick={() => setMoreOpen(o => !o)} aria-label="Yana" aria-expanded={moreOpen} data-more className={`relative flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[9px] font-bold transition min-w-0 ${moreOpen || mobileMore.some(n => n.id === tab) ? 'text-white bg-white/10' : 'text-white/50'}`}>
+          {moreOpen ? <X size={19} /> : <MoreHorizontal size={19} />}<span>Yana</span>
+          {alertsNew > 0 && <span className="absolute top-1 right-[22%] h-2 w-2 rounded-full bg-amber-400"></span>}
+        </button>
       </nav>
+      {moreOpen && (
+        <div className="md:hidden fixed inset-0 z-[39]" onClick={() => setMoreOpen(false)}>
+          <div className="absolute inset-x-3 bottom-[calc(max(12px,env(safe-area-inset-bottom))+72px)] rounded-[24px] bg-slate-950/95 border border-white/10 p-2 grid grid-cols-3 gap-1 animate-scale-in origin-bottom" onClick={e => e.stopPropagation()} data-more-sheet>
+            {mobileMore.map(n => {
+              const Icon = n.icon; const on = tab === n.id;
+              return (
+                <button key={n.id} onClick={() => setTab(n.id)} className={`relative flex flex-col items-center gap-1 py-3 rounded-2xl text-[11px] font-bold ${on ? 'text-white bg-white/10' : 'text-white/70'}`}>
+                  <Icon size={20} /><span className="text-center leading-tight px-1">{n.label}</span>
+                  {!!n.badge && n.id === 'alerts' && <span className="absolute top-1.5 right-3 h-4 min-w-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[10px] flex items-center justify-center">{n.badge}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <ProductEditor product={editing?.product ?? null} isNew={!!editing?.isNew} onClose={() => setEditing(null)} onSave={handleSave} existing={products} />
 
@@ -474,13 +555,15 @@ const Panel: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
 
 const Admin: React.FC = () => {
   const [auth, setAuth] = useState<boolean | null>(null); // null = tekshirilmoqda
+  const [role, setRole] = useState<AdminRole | null>(null);
   useEffect(() => { getAdminSession().then(setAuth).catch(() => setAuth(false)); }, []);
+  useEffect(() => { if (auth) fetchMyRole().then(setRole).catch(() => setRole('owner')); else setRole(null); }, [auth]);
   const logout = async () => { await adminSignOut(); setAuth(false); };
   return (
     <ToastProvider>
-      {auth === null ? (
+      {auth === null || (auth && !role) ? (
         <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white/60"><Loader2 className="animate-spin" /></div>
-      ) : auth ? <Panel onLogout={logout} /> : <Login onOk={() => setAuth(true)} />}
+      ) : auth && role ? <Panel onLogout={logout} role={role} /> : <Login onOk={() => setAuth(true)} />}
     </ToastProvider>
   );
 };

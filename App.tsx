@@ -11,6 +11,11 @@ import Home from './pages/Home';
 import Products from './pages/Products';
 import Cart from './pages/Cart';
 import Track from './pages/Track';
+import PwaPrompts from './components/PwaPrompts';
+import CompareBar from './components/CompareBar';
+import { compareList } from './utils/localStore';
+const Compare = lazy(() => import('./pages/Compare'));
+const Garage = lazy(() => import('./pages/Garage'));
 // Admin panel (grafiklar, PDF hisobotlar) alohida yuklanadi — xaridorlar uchun sayt tezroq ochiladi
 const Admin = lazy(() => import('./pages/Admin'));
 import MotionFX from './components/MotionFX';
@@ -162,6 +167,9 @@ const Layout: React.FC = () => {
   };
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const compareCount = compareList.use().length;
+  const showCompareBar = !isAdmin && compareCount > 0 && location.pathname !== '/compare';
+  const pageFallback = <div className="min-h-screen flex items-center justify-center"><span className="w-10 h-10 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></span></div>;
 
   return (
     <div className="relative flex flex-col min-h-screen font-sans overflow-x-hidden text-slate-900 dark:text-slate-100">
@@ -172,11 +180,15 @@ const Layout: React.FC = () => {
           <Route path="/" element={<Home products={productsWithRatings} addToCart={addToCart} addItemsToCart={addItemsToCart} />} />
           <Route path="/products" element={<Products products={productsWithRatings} loading={productsLoading && products.length === 0} addToCart={addToCart} />} />
           <Route path="/cart" element={<Cart cart={cart} updateQuantity={updateCartQuantity} clearCart={clearCart} />} />
-          <Route path="/track" element={<Track />} />
-          <Route path="/admin" element={<Suspense fallback={<div className="min-h-screen flex items-center justify-center"><span className="w-10 h-10 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin"></span></div>}><Admin /></Suspense>} />
+          <Route path="/track" element={<Track products={products} addItemsToCart={addItemsToCart} />} />
+          <Route path="/compare" element={<Suspense fallback={pageFallback}><Compare products={productsWithRatings} addToCart={addToCart} /></Suspense>} />
+          <Route path="/garage" element={<Suspense fallback={pageFallback}><Garage products={products} addItemsToCart={addItemsToCart} /></Suspense>} />
+          <Route path="/admin" element={<Suspense fallback={pageFallback}><Admin /></Suspense>} />
         </Routes>
       </main>
       {!isAdmin && <div className="relative z-10"><Footer /></div>}
+      {showCompareBar && <CompareBar products={products} />}
+      <PwaPrompts storefront={!isAdmin} hideInstall={location.pathname === '/cart'} bottomOffset={showCompareBar ? 76 : 0} />
     </div>
   );
 };

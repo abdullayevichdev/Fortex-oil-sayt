@@ -73,6 +73,27 @@ const read = <T,>(key: string, fallback: T): T => {
   }
 };
 
+/* ---------------- Ombor tarixi (lokal rejim) ---------------- */
+const MOVES_KEY = 'avtoqon_stock_moves';
+export interface LocalMove { id: string; productId: string; productName: string; liter: string; delta: number; stockAfter: number | null; reason: 'order' | 'order_cancel' | 'order_restore' | 'manual' | 'restock' | 'writeoff' | 'correction' | 'import' | 'initial'; ref: string | null; note: string | null; actor: string | null; createdAt: string }
+export const getMoves = (): LocalMove[] => read<LocalMove[]>(MOVES_KEY, []);
+const logMoves = (before: Product[], after: Product[], reason: LocalMove['reason'], ref: string | null = null, note: string | null = null) => {
+  const prev = new Map(before.map(p => [p.id, p]));
+  const out: LocalMove[] = [];
+  const now = new Date().toISOString();
+  for (const p of after) {
+    if (!p.stock) continue;
+    const o = prev.get(p.id);
+    p.liters.forEach((l, i) => {
+      const nv = Number(p.stock?.[i] ?? 0);
+      const oi = o ? o.liters.indexOf(l) : -1;
+      const ov = o && o.stock && oi >= 0 ? Number(o.stock[oi] ?? 0) : 0;
+      if (nv !== ov) out.push({ id: `${Date.now()}-${out.length}-${Math.random().toString(36).slice(2, 6)}`, productId: p.id, productName: p.name, liter: l, delta: nv - ov, stockAfter: nv, reason: o ? reason : 'initial', ref, note, actor: null, createdAt: now });
+    });
+  }
+  if (out.length) { try { localStorage.setItem(MOVES_KEY, JSON.stringify([...out.reverse(), ...getMoves()].slice(0, 2000))); } catch { /* xotira to'la */ } }
+};
+
 const writeProducts = (products: Product[], reason: StoreChange['reason'] = 'update') => {
   setItem(PRODUCTS_KEY, products);
   emit({ kind: 'products', reason });
@@ -94,6 +115,7 @@ export const getProducts = (): Product[] => {
 
 export const saveProduct = (product: Product) => {
   const products = getProducts();
+  const before = JSON.parse(JSON.stringify(products)) as Product[];
   const index = products.findIndex(p => p.id === product.id);
   if (index >= 0) {
     products[index] = product;
@@ -101,10 +123,49 @@ export const saveProduct = (product: Product) => {
     products.unshift(product);
   }
   writeProducts(products);
+  logMoves(before, products, 'manual');
 };
 
 /** Butun ro'yxatni saqlash (ommaviy o'chirish, bekor qilish va h.k.) */
-export const saveProducts = (products: Product[]) => writeProducts(products);
+export const saveProducts = (products: Product[]) => {
+  const before = getProducts();
+  writeProducts(products);
+  logMoves(before, products, 'manual');
+};
+
+/** Kirim/chiqim (admin "Ombor" bo'limi) */
+export const adjustLocalStock = (productId: string, liter: string, delta: number, reason: 'restock' | 'writeoff' | 'correction', note?: string) => {
+  const products = getProducts();
+  const before = JSON.parse(JSON.stringify(products)) as Product[];
+  const p = products.find(x => x.id === productId);
+  if (!p) throw new Error('Mahsulot topilmadi');
+  const i = p.liters.indexOf(liter);
+  if (i < 0) throw new Error('Hajm topilmadi');
+  const stock = p.liters.map((_, k) => Number(p.stock?.[k] ?? 0));
+  if (stock[i] + delta < 0) throw new Error(`Qoldiq manfiy bo'lib qoladi (hozir: ${stock[i]})`);
+  stock[i] += delta;
+  p.stock = stock;
+  writeProducts(products);
+  logMoves(before, products, reason, null, note?.trim() || null);
+};
+
+/** Excel import: hammasi tekshirilgach yoziladi (xato bo'lsa hech narsa o'zgarmaydi) */
+export const applyLocalImport = async (rows: { productId: string; liter: string; price?: number; stock?: number; cost?: number }[], saveCost: (pid: string, liter: string, cost: number) => Promise<void>) => {
+  const products = getProducts();
+  const before = JSON.parse(JSON.stringify(products)) as Product[];
+  for (const r of rows) {
+    const p = products.find(x => x.id === r.productId);
+    if (!p) throw new Error(`Mahsulot topilmadi: ${r.productId}`);
+    const i = p.liters.indexOf(r.liter);
+    if (i < 0) throw new Error(`${p.name} uchun ${r.liter} hajmi topilmadi`);
+    if (r.price != null) p.price_uzs[i] = Math.round(r.price);
+    if (r.stock != null) { const st = p.liters.map((_, k) => Number(p.stock?.[k] ?? 0)); st[i] = Math.round(r.stock); p.stock = st; }
+  }
+  writeProducts(products);
+  logMoves(before, products, 'import');
+  for (const r of rows) if (r.cost != null) await saveCost(r.productId, r.liter, r.cost);
+  return rows.length;
+};
 
 export const deleteProduct = (id: string) => {
   writeProducts(getProducts().filter(p => p.id !== id), 'delete');
@@ -123,6 +184,7 @@ export const saveOrder = (order: Order) => {
 
   // Sotuvlar statistikasi va ombordagi qoldiqni kamaytirish
   const products = getProducts();
+  const before = JSON.parse(JSON.stringify(products)) as Product[];
   order.items.forEach(item => {
     const prodIndex = products.findIndex(p => p.id === item.product.id);
     if (prodIndex >= 0) {
@@ -138,6 +200,7 @@ export const saveOrder = (order: Order) => {
     }
   });
   setItem(PRODUCTS_KEY, products);
+  logMoves(before, products, 'order', order.id);
   writeOrders(orders, { reason: 'new-order', orderId: order.id });
   emit({ kind: 'products', reason: 'update' });
 };
@@ -146,8 +209,24 @@ export const updateOrderStatus = (id: string, status: Order['status']) => {
   const orders = getOrders();
   const order = orders.find(o => o.id === id);
   if (order) {
+    const prev = order.status;
     order.status = status;
     writeOrders(orders, { reason: 'update', orderId: id });
+    // Bekor qilinsa — omborga qaytadi; qayta tiklansa — yana ayriladi
+    const sign = status === 'Cancelled' && prev !== 'Cancelled' ? 1 : prev === 'Cancelled' && status !== 'Cancelled' ? -1 : 0;
+    if (sign) {
+      const products = getProducts();
+      const before = JSON.parse(JSON.stringify(products)) as Product[];
+      order.items.forEach(item => {
+        const p = products.find(x => x.id === item.product.id);
+        if (!p) return;
+        p.sales = Math.max(0, (p.sales || 0) - sign * item.quantity);
+        const li = p.liters.indexOf(item.selectedLiter);
+        if (p.stock && li >= 0) p.stock[li] = Math.max(0, Number(p.stock[li] ?? 0) + sign * item.quantity);
+      });
+      writeProducts(products);
+      logMoves(before, products, sign === 1 ? 'order_cancel' : 'order_restore', id);
+    }
   }
 };
 

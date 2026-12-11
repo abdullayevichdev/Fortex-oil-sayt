@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Menu, X, Globe, Moon, Sun, Droplets, ChevronRight } from 'lucide-react';
+import { ShoppingCart, Menu, X, Globe, Moon, Sun, Droplets, ChevronRight, Heart, Warehouse, GitCompareArrows, Download } from 'lucide-react';
+import { favorites, compareList, garage } from '../utils/localStore';
+import { usePwa, installAvailable, requestInstall } from '../utils/pwa';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -15,6 +17,10 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
   const navigate = useNavigate();
   const { t, language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const favCount = favorites.use().length;
+  const cmpCount = compareList.use().length;
+  const garageCount = garage.use().length;
+  const pwa = usePwa();
 
   // "Xizmatlar" Bosh sahifadagi bo'lim. Avval "/" ga o'tib, keyin bo'limga silliq scroll qilamiz.
   const goToServices = () => {
@@ -106,6 +112,16 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
               <span key={theme} className="animate-scale-in">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</span>
             </button>
 
+            {/* Garaj va sevimlilar (desktop) */}
+            <Link to="/garage" className="hidden md:flex relative h-10 w-10 items-center justify-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition" aria-label={t('garage_title')} title={t('garage_title')}>
+              <Warehouse size={18} />
+              {garageCount > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-emerald-400"></span>}
+            </Link>
+            <Link to="/products?fav=1" className="hidden md:flex relative h-10 w-10 items-center justify-center rounded-full text-white/80 hover:text-rose-300 hover:bg-white/10 transition" aria-label={t('fav_title')} title={t('fav_title')}>
+              <Heart size={18} />
+              {favCount > 0 && <span className="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[10px] font-bold rounded-full h-4 min-w-4 px-1 flex items-center justify-center">{favCount > 99 ? '99+' : favCount}</span>}
+            </Link>
+
             {/* Cart — badge tugmadan tashqarida, shuning uchun kesilmaydi */}
             <div className="relative">
               <Link to="/cart" className="btn-glow flex h-11 w-11 items-center justify-center rounded-full" aria-label={t('cart')}>
@@ -151,6 +167,16 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
               <Link to="/cart" onClick={() => setIsOpen(false)} className="animate-fade-in-up opacity-0 flex items-center justify-between text-white/85 hover:text-white text-base font-semibold px-4 py-3 rounded-2xl hover:bg-white/10 transition" style={{ animationDelay: '0.15s' }}>
                 {t('cart')}<span className="text-xs font-bold bg-blue-500/30 text-blue-200 px-2.5 py-1 rounded-full">{cartCount}</span>
               </Link>
+              <div className="animate-fade-in-up opacity-0 grid grid-cols-3 gap-2 my-1" style={{ animationDelay: '0.17s' }}>
+                <Link to="/products?fav=1" onClick={() => setIsOpen(false)} className="flex flex-col items-center gap-1 rounded-2xl bg-white/5 hover:bg-white/10 py-3 text-xs font-bold text-white/85"><Heart size={18} className="text-rose-300" />{t('fav_title')}{favCount > 0 ? ` (${favCount})` : ''}</Link>
+                <Link to="/garage" onClick={() => setIsOpen(false)} className="flex flex-col items-center gap-1 rounded-2xl bg-white/5 hover:bg-white/10 py-3 text-xs font-bold text-white/85"><Warehouse size={18} className="text-emerald-300" />{t('garage_title')}</Link>
+                <Link to="/compare" onClick={() => setIsOpen(false)} className="flex flex-col items-center gap-1 rounded-2xl bg-white/5 hover:bg-white/10 py-3 text-xs font-bold text-white/85"><GitCompareArrows size={18} className="text-blue-300" />{t('cmp_go')}{cmpCount > 0 ? ` (${cmpCount})` : ''}</Link>
+              </div>
+              {installAvailable(pwa) && (
+                <button onClick={() => { setIsOpen(false); requestInstall(); }} data-install-menu className="animate-fade-in-up opacity-0 flex items-center justify-between text-left text-white/85 hover:text-white text-base font-semibold px-4 py-3 rounded-2xl hover:bg-white/10 transition" style={{ animationDelay: '0.18s' }}>
+                  <span className="flex items-center gap-2"><Download size={17} className="text-blue-300" />{t('pwa_install_menu')}</span><ChevronRight size={18} className="text-white/40" />
+                </button>
+              )}
               <Link to="/admin" onClick={() => setIsOpen(false)} className="animate-fade-in-up opacity-0 flex items-center justify-between text-white/85 hover:text-white text-base font-semibold px-4 py-3 rounded-2xl hover:bg-white/10 transition" style={{ animationDelay: '0.2s' }}>
                 {t('admin')}<ChevronRight size={18} className="text-white/40" />
               </Link>

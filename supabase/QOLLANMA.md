@@ -104,3 +104,41 @@ Shu bilan birga hostingdagi **`VITE_TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_CHAT_IDS
 | `04_realtime_va_sozlamalar.sql` | sayt sozlamalari, reytinglar, buyurtmani kuzatish |
 | `06_filtrlar_va_kategoriya.sql` | 7 ta moy filtri; kategoriya cheklovi olib tashlanadi (keyin yangi mahsulotlar admin paneldagi "Bazaga qo'shish" tugmasi bilan qo'shiladi) |
 | `07_yangi_33_mahsulot.sql` | zip'dagi 33 ta yangi mahsulot (admin paneldagi "Bazaga qo'shish" tugmasi ishlamasa) |
+| `08_yangi_imkoniyatlar.sql` | rollar (egasi/menejer/sotuvchi), "kelganda xabar bering", ombor tarixi, yetkazib beruvchilar va tannarx (sof foyda), Excel import, Click/Payme to'lovlari |
+
+---
+
+## 8. Yangi imkoniyatlar (08 SQL)
+
+1. Supabase → **SQL Editor** → `08_yangi_imkoniyatlar.sql` ni to'liq qo'yib **Run**. Qayta ishga tushirsa ham xavfsiz.
+2. Siz (03 faylida admin qilingan foydalanuvchi) avtomatik **Egasi** bo'lasiz.
+3. Xodim qo'shish: Supabase → Authentication → Users → **Add user** (email + parol), so'ng admin panel → **Jamoa** → email va rolni tanlang.
+   - **Sotuvchi** — buyurtmalar, bronlar, so'rovlar, mijozlar, mahsulotlarni ko'rish.
+   - **Menejer** — yuqoridagilar + mahsulot/ombor/narx, yetkazib beruvchilar, import, sharhlar.
+   - **Egasi** — hammasi + sozlamalar, jamoa, statistikani tozalash.
+4. 08 SQL ishga tushirilmaguncha yangi bo'limlar "SQL ni ishga tushiring" deb ko'rsatadi, sayt esa avvalgidek ishlayveradi.
+
+## 9. Click va Payme (ixtiyoriy)
+
+Shartnoma tuzilgach Vercel → Project → **Settings → Environment Variables** ga qo'shing (kalitlarni hech kimga yubormang, chatga ham yozmang):
+
+| O'zgaruvchi | Qayerdan | Maxfiymi |
+|---|---|---|
+| `VITE_PAYME_MERCHANT_ID` | Payme kabineti → kassa ID | yo'q |
+| `VITE_PAYME_TEST` | test paytida `1`, ishga tushganda o'chiring | yo'q |
+| `PAYME_KEY` | Payme kabineti → kassa kaliti (testda — test kaliti) | **ha** |
+| `VITE_CLICK_SERVICE_ID`, `CLICK_SERVICE_ID` | Click kabineti → Service ID (ikkalasiga bir xil) | yo'q |
+| `VITE_CLICK_MERCHANT_ID` | Click kabineti → Merchant ID | yo'q |
+| `CLICK_SECRET_KEY` | Click kabineti → Secret key | **ha** |
+| `SUPABASE_URL` | Supabase → Project URL | yo'q |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → `service_role` / secret kalit | **ha** |
+
+Kabinetlarda ko'rsatiladigan manzillar:
+- Payme → Endpoint: `https://<sayt>/api/payme`, hisob maydoni: `order_id`
+- Click → Prepare URL va Complete URL: `https://<sayt>/api/click`
+
+O'zgaruvchilarni qo'shgach **Redeploy** qiling. To'lov tugmalari faqat `VITE_...` qiymatlar bor bo'lsa savatda chiqadi. To'langan buyurtma admin panelda "Payme · to'langan" deb ko'rinadi va Telegramga xabar keladi.
+
+## 10. Ilova (PWA)
+
+Sayt telefonga ilova sifatida o'rnatiladi: Android/Chrome'da "Ilovani o'rnatish" tugmasi chiqadi, iPhone'da Safari → **Ulashish → Bosh ekranga qo'shish**. Internet yo'q paytda ham ochiladi; yangi versiya chiqsa "Yangilash" taklifi ko'rinadi.

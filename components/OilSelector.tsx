@@ -1,11 +1,13 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Product } from '../types';
-import { Search, Car, CheckCircle2, Droplet, Filter as FilterIcon, Wind, Gauge, ShieldCheck, Clock, Fuel as FuelIcon, ShoppingCart, Phone, X, Sparkles, Info, Cog, Snowflake, Flame } from 'lucide-react';
+import { Search, Car, CheckCircle2, Warehouse, BookmarkPlus, BookmarkCheck, Droplet, Filter as FilterIcon, Wind, Gauge, ShieldCheck, Clock, Fuel as FuelIcon, ShoppingCart, Phone, X, Sparkles, Info, Cog, Snowflake, Flame } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useSettings, telHref } from '../contexts/SettingsContext';
 import { handleImageError, imgSrc } from '../utils/image';
 import { categoryLabel, productName, literLabel } from '../utils/i18n';
 import { CARS, CAR_BRANDS, CarSpec } from '../data.cars';
+import { useLocation } from 'react-router-dom';
+import { garage, addToGarage } from '../utils/localStore';
 import { matchOils, matchExtras, packsFor, packsTotal, packsVolume, OilMatch, Pack } from '../utils/oilMatch';
 
 interface OilSelectorProps {
@@ -34,6 +36,7 @@ const TXT = {
         call: "Qo'ng'iroq qilish", reset: 'Boshqa avtomobil', pieces: 'dona', match: 'moslik',
         disclaimer: "Ma'lumotlar ishlab chiqaruvchi qo'llanmalari va ochiq texnik bazalar asosida. Aniq talab — avtomobil qo'llanmasida yoki moy qopqog'ida.",
         cars: 'avtomobil', products: 'mahsulot',
+        myGarage: 'Mening garajim:', saveGarage: 'Garajga saqlash', inGarage: 'Garajda', garageFull: "Garaj to'la (6 ta). Keraksizini «Mening garajim» sahifasida o'chiring.",
     },
     ru: {
         badge: 'Умный подбор', title: 'Подбор масла',
@@ -54,6 +57,7 @@ const TXT = {
         call: 'Позвонить', reset: 'Другой автомобиль', pieces: 'шт', match: 'совпадение',
         disclaimer: 'Данные основаны на руководствах производителей и открытых технических базах. Точное требование — в руководстве авто или на крышке маслозаливной горловины.',
         cars: 'авто', products: 'товаров',
+        myGarage: 'Мой гараж:', saveGarage: 'Сохранить в гараж', inGarage: 'В гараже', garageFull: 'Гараж заполнен (6 авто). Удалите лишнее на странице «Мой гараж».',
     },
 };
 
@@ -83,6 +87,9 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddItems }) => {
     const [oilId, setOilId] = useState('');
     const [off, setOff] = useState<Record<string, boolean>>({});
     const [showAll, setShowAll] = useState(false);
+    const [garageMsg, setGarageMsg] = useState('');
+    const myCars = garage.use();
+    const location = useLocation();
 
     const car = CARS.find(c => c.id === carId);
     const models = useMemo(() => Array.from(new Set(CARS.filter(c => c.brand === brand).map(c => c.model))), [brand]);
@@ -99,6 +106,31 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddItems }) => {
         setOff({ gear: true, coolant: true, washer: true, fuelFilter: true });
     };
     const reset = () => { setBrand(''); setModel(''); setCarId(''); setOilId(''); };
+
+    // "Mening garajim" yoki boshqa sahifadan havola: /?car=<id> — avtomobil darhol tanlanadi
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const id = params.get('car');
+        const c = id ? CARS.find(x => x.id === id) : undefined;
+        if (!c) {
+            if (!params.get('pick')) return;
+            const tm = window.setTimeout(() => document.getElementById('oil-selector')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+            return () => window.clearTimeout(tm);
+        }
+        pickCar(c);
+        const saved = garage.get().find(g => g.carId === c.id);
+        if (saved) setGas(!!saved.gas);
+        const tmr = window.setTimeout(() => document.getElementById('oil-selector')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+        return () => window.clearTimeout(tmr);
+    }, [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const inGarage = !!car && myCars.some(g => g.carId === car.id);
+    const saveToGarage = () => {
+        if (!car) return;
+        const r = addToGarage(car.id, gas);
+        setGarageMsg(r === 'full' ? T.garageFull : '');
+    };
+    const garageCars = myCars.map(g => ({ g, c: CARS.find(x => x.id === g.carId) })).filter((x): x is { g: typeof myCars[number]; c: CarSpec } => !!x.c);
 
     // Model tanlanganda bitta dvigatel bo'lsa — darhol tanlanadi
     useEffect(() => { if (engines.length === 1 && engines[0].id !== carId) pickCar(engines[0]); }, [engines]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -182,6 +214,18 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddItems }) => {
                         )}
                     </div>
 
+                    {/* Mening garajim */}
+                    {garageCars.length > 0 && (
+                        <div className="mt-4 flex flex-wrap items-center gap-2" data-garage-chips>
+                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mr-1 flex items-center gap-1"><Warehouse size={13} /> {T.myGarage}</span>
+                            {garageCars.map(({ g, c }) => (
+                                <button key={c.id} onClick={() => { pickCar(c); setGas(!!g.gas); }} className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${carId === c.id ? 'bg-emerald-600 text-white' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white'}`}>
+                                    {g.nickname || `${c.brand} ${tech(c.model)}`}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
                     {/* Ommabop avtomobillar */}
                     {!car && (
                         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -239,7 +283,13 @@ const OilSelector: React.FC<OilSelectorProps> = ({ products, onAddItems }) => {
                                     <h3 className="font-black text-slate-900 dark:text-white text-lg sm:text-xl leading-tight">{car.brand} {tech(car.model)}</h3>
                                     <p className="text-slate-500 dark:text-slate-400 text-sm">{tech(car.engine)}{car.years ? ` · ${car.years}` : ''}</p>
                                 </div>
-                                <button onClick={reset} className="ml-auto text-sm font-bold text-blue-600 dark:text-blue-300 hover:underline">{T.reset}</button>
+                                <div className="ml-auto flex items-center gap-2">
+                                    <button onClick={saveToGarage} disabled={inGarage} data-save-garage className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold transition-colors ${inGarage ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 cursor-default' : 'bg-slate-900/5 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-emerald-600 hover:text-white'}`}>
+                                        {inGarage ? <BookmarkCheck size={16} /> : <BookmarkPlus size={16} />}{inGarage ? T.inGarage : T.saveGarage}
+                                    </button>
+                                    <button onClick={reset} className="text-sm font-bold text-blue-600 dark:text-blue-300 hover:underline">{T.reset}</button>
+                                </div>
+                                {garageMsg && <p className="w-full text-xs text-amber-700 dark:text-amber-300">{garageMsg}</p>}
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
