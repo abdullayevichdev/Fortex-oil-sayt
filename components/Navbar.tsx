@@ -68,17 +68,17 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
     <nav className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled ? 'pt-3' : 'pt-5'}`}>
       <div className="container mx-auto px-3 sm:px-4">
         <div
-          className={`relative flex justify-between items-center rounded-full pl-5 pr-2 py-2 transition-all duration-500 ${solid
+          className={`relative flex justify-between items-center rounded-full pl-3 min-[360px]:pl-5 pr-2 py-2 transition-all duration-500 ${solid
             ? 'bg-slate-950/70 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.15)] border border-white/10'
             : 'bg-slate-950/25 border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'}`}
           style={{ WebkitBackdropFilter: 'blur(24px) saturate(180%)', backdropFilter: 'blur(24px) saturate(180%)' }}
         >
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
+          <Link to="/" className="flex items-center gap-2 group shrink-0">
             <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_0_20px_rgba(59,130,246,0.6),inset_0_1px_0_rgba(255,255,255,0.4)] transition-transform duration-500 group-hover:rotate-[12deg] group-hover:scale-110">
               <Droplets size={16} className="text-white" />
             </span>
-            <span className="text-xl sm:text-2xl font-black italic tracking-tighter text-white">
+            <span className="text-lg min-[360px]:text-xl sm:text-2xl font-black italic tracking-tighter text-white whitespace-nowrap">
               AVTO <span className="text-shimmer">QON</span>
             </span>
           </Link>
@@ -99,7 +99,7 @@ const Navbar: React.FC<NavbarProps> = ({ cartCount }) => {
               className="flex items-center gap-1 md:gap-1.5 h-11 md:h-10 px-2.5 md:px-3 rounded-full text-[13px] font-bold text-white/80 hover:text-white bg-white/10 md:bg-transparent hover:bg-white/15 md:hover:bg-white/10 transition"
               aria-label={t('aria_language')}
             >
-              <Globe size={16} />
+              <Globe size={16} className="hidden min-[360px]:block" />
               <span>{language.toUpperCase()}</span>
             </button>
 
