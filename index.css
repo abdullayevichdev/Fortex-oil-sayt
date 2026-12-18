@@ -866,3 +866,9 @@ select.field option { color: #0b1220; background: #fff; }
 @media (prefers-reduced-motion: reduce) { .reel-chip { animation: none; } }
 /* 1024–1279px: ikki ustunli joylashuvda chap kartochka sarlavhaga tegib qoladi */
 @media (min-width: 1024px) and (max-width: 1279px) { .reel-chip-a { display: none; } }
+
+/* ---- Video galereya (3 ta iPhone) ---- */
+.vg-row { scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.vg-row::-webkit-scrollbar { display: none; }
+/* Gorizontal surishda konteyner nurni to'rtburchak qilib kesadi — telefonda o'chiramiz */
+@media (max-width: 767px) { .vg-row .hero-reel-glow { display: none; } }

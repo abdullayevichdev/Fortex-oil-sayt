@@ -18,6 +18,10 @@ const SRC_HD = '/videos/avtoqon-reel-1080.mp4';
 const SRC_SD = '/videos/avtoqon-reel-720.mp4';
 const POSTER = '/videos/avtoqon-reel-poster.webp';
 
+/** Bir vaqtda faqat bitta video ovozli o'ynaydi: biri ovozni yoqsa, qolganlari jim bo'ladi. */
+const SOUND_EVENT = 'avtoqon:reel-sound';
+let reelSeq = 0;
+
 const clock = () => {
   const d = new Date();
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -31,8 +35,21 @@ const fmt = (s: number) => {
 
 type Conn = { saveData?: boolean; effectiveType?: string };
 
-const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
+type ReelProps = {
+  className?: string;
+  hd?: string;
+  sd?: string;
+  poster?: string;
+  /** ekran o'quvchi uchun nom */
+  label?: string;
+  /** suzuvchi kartochkalar (faqat bosh qismda) */
+  chips?: boolean;
+};
+
+const HeroReel: React.FC<ReelProps> = ({ className = '', hd = SRC_HD, sd = SRC_SD, poster = POSTER, label, chips = true }) => {
   const { t } = useLanguage();
+  const idRef = useRef(0);
+  if (!idRef.current) idRef.current = ++reelSeq;
   const wrapRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const rangeRef = useRef<HTMLInputElement>(null);
@@ -68,8 +85,8 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
     // Kompyuter — 1080p (to'liq ekranda ham tiniq).
     const conn = (navigator as Navigator & { connection?: Conn }).connection;
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    setSrc(!touch && window.innerWidth >= 1024 && !conn?.saveData ? SRC_HD : SRC_SD);
-  }, []);
+    setSrc(!touch && window.innerWidth >= 1024 && !conn?.saveData ? hd : sd);
+  }, [hd, sd]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -166,6 +183,17 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
   useEffect(() => { if (!playing) setControls(true); else poke(); }, [playing, poke]);
 
+  /* --- Boshqa video ovozni yoqsa — bu jim bo'ladi --- */
+  useEffect(() => {
+    const onSound = (e: Event) => {
+      if ((e as CustomEvent<number>).detail === idRef.current) return;
+      const v = videoRef.current;
+      if (v && !v.muted) { v.muted = true; setMuted(true); }
+    };
+    window.addEventListener(SOUND_EVENT, onSound);
+    return () => window.removeEventListener(SOUND_EVENT, onSound);
+  }, []);
+
   /* --- To'liq ekran holati --- */
   useEffect(() => {
     const onFs = () => setFullscreen(document.fullscreenElement === wrapRef.current);
@@ -206,6 +234,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
     v.muted = next;
     if (!next && v.volume === 0) { v.volume = 1; setVolume(1); }
     setMuted(next);
+    if (!next) window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: idRef.current }));
     if (!next && v.paused) { userPaused.current = false; v.play().catch(() => undefined); }
     poke();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,6 +245,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
     if (!v) return;
     v.volume = val;
     v.muted = val === 0;
+    if (val > 0) window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: idRef.current }));
     setVolume(val);
     setMuted(val === 0);
   };
@@ -285,6 +315,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
       <div className="hero-reel-glow" aria-hidden="true" />
 
       {/* Suzib yuruvchi shisha kartochkalar */}
+      {chips && <>
       <div className="reel-chip reel-chip-a" aria-hidden="true">
         <span className="reel-chip-dot" />
         <span><b>{t('reel_chip1_t')}</b><small>{t('reel_chip1_s')}</small></span>
@@ -293,6 +324,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
         <span className="reel-chip-icon"><Timer size={16} /></span>
         <span><b>{t('reel_chip2_t')}</b><small>{t('reel_chip2_s')}</small></span>
       </div>
+      </>}
 
       {/* iPhone 16 Pro Max korpusi: titan ramka, yon tugmalar, qora bezel */}
       <div className="iphone" data-iphone>
@@ -306,7 +338,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
         ref={wrapRef}
         data-hero-reel
         role="region"
-        aria-label={t('reel_aria')}
+        aria-label={label || t('reel_aria')}
         tabIndex={0}
         onKeyDown={onKey}
         onPointerMove={e => { lastPointer.current = e.pointerType; if (e.pointerType === 'mouse') poke(); }}
@@ -333,7 +365,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
         <video
           ref={videoRef}
           src={src ?? undefined}
-          poster={POSTER}
+          poster={poster}
           muted={muted}
           loop
           playsInline
