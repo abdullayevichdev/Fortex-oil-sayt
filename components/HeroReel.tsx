@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Play, Pause, Volume2, VolumeX, Volume1, Maximize2, Minimize2, Loader2, RotateCcw } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Volume1, Maximize2, Minimize2, Loader2, RotateCcw, Timer } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
 /**
@@ -18,6 +18,11 @@ const SRC_HD = '/videos/avtoqon-reel-1080.mp4';
 const SRC_SD = '/videos/avtoqon-reel-720.mp4';
 const POSTER = '/videos/avtoqon-reel-poster.webp';
 
+const clock = () => {
+  const d = new Date();
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 const fmt = (s: number) => {
   if (!Number.isFinite(s) || s < 0) s = 0;
   const m = Math.floor(s / 60);
@@ -32,6 +37,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const rangeRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  const ambientRef = useRef<HTMLCanvasElement>(null);
   const hideTimer = useRef<number | undefined>(undefined);
   const userPaused = useRef(false);
   const scrubbing = useRef(false);
@@ -46,6 +52,8 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
   const [error, setError] = useState(false);
   const [controls, setControls] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const [now, setNow] = useState(clock);
+  useEffect(() => { const id = window.setInterval(() => setNow(clock()), 15000); return () => window.clearInterval(id); }, []);
   const [flash, setFlash] = useState<{ k: number; icon: 'play' | 'pause' } | null>(null);
   const [autoAllowed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -130,6 +138,22 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [playing]);
+
+  /* --- Ekran bo'shlig'ini videoning o'z ranglari bilan to'ldirish (ambilight) ---
+     iPhone ekrani 19.5:9, video 16:9 — matnlar kesilmasligi uchun video to'liq ko'rsatiladi,
+     yuqori/pastki bo'shliq esa kichik canvas'ga chizilgan kadrning xira nusxasi bilan to'ladi. */
+  const paintAmbient = useCallback(() => {
+    const v = videoRef.current, c = ambientRef.current;
+    if (!v || !c || v.readyState < 2) return;
+    const ctx = c.getContext('2d', { alpha: false });
+    try { ctx?.drawImage(v, 0, 0, c.width, c.height); } catch { /* kadr hali tayyor emas */ }
+  }, []);
+  useEffect(() => {
+    if (!playing) return;
+    paintAmbient();
+    const id = window.setInterval(paintAmbient, 120);
+    return () => window.clearInterval(id);
+  }, [playing, paintAmbient]);
 
   /* --- Boshqaruvni avtomatik yashirish --- */
   const poke = useCallback(() => {
@@ -260,6 +284,24 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
       {/* Orqa nur */}
       <div className="hero-reel-glow" aria-hidden="true" />
 
+      {/* Suzib yuruvchi shisha kartochkalar */}
+      <div className="reel-chip reel-chip-a" aria-hidden="true">
+        <span className="reel-chip-dot" />
+        <span><b>{t('reel_chip1_t')}</b><small>{t('reel_chip1_s')}</small></span>
+      </div>
+      <div className="reel-chip reel-chip-b reel-chip-dark" aria-hidden="true">
+        <span className="reel-chip-icon"><Timer size={16} /></span>
+        <span><b>{t('reel_chip2_t')}</b><small>{t('reel_chip2_s')}</small></span>
+      </div>
+
+      {/* iPhone 16 Pro Max korpusi: titan ramka, yon tugmalar, qora bezel */}
+      <div className="iphone" data-iphone>
+        <span className="iphone-btn iphone-btn-action" aria-hidden="true" />
+        <span className="iphone-btn iphone-btn-volup" aria-hidden="true" />
+        <span className="iphone-btn iphone-btn-voldown" aria-hidden="true" />
+        <span className="iphone-btn iphone-btn-power" aria-hidden="true" />
+        <span className="iphone-btn iphone-btn-camera" aria-hidden="true" />
+        <div className="iphone-bezel">
       <div
         ref={wrapRef}
         data-hero-reel
@@ -270,8 +312,24 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
         onPointerMove={e => { lastPointer.current = e.pointerType; if (e.pointerType === 'mouse') poke(); }}
         onPointerDown={e => { lastPointer.current = e.pointerType; }}
         onMouseLeave={() => { if (playing) setControls(false); }}
-        className={`hero-reel-frame group relative overflow-hidden bg-[#070b1a] outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/50 ${fullscreen ? 'is-fs' : ''} ${controls ? '' : 'cursor-none'}`}
+        className={`hero-reel-frame iphone-screen group relative overflow-hidden bg-[#070b1a] outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/50 ${fullscreen ? 'is-fs' : ''} ${controls ? '' : 'cursor-none'}`}
       >
+        {/* Ambilight fon */}
+        {!fullscreen && <canvas ref={ambientRef} width={16} height={28} className="iphone-ambient" aria-hidden="true" />}
+
+        {/* Status bar va Dynamic Island */}
+        {!fullscreen && (
+          <div className="iphone-status" aria-hidden="true">
+            <span className="iphone-time">{now}</span>
+            <span className="iphone-island" />
+            <span className="iphone-icons">
+              <svg viewBox="0 0 18 12" className="h-[0.7em]"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor" /><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor" /><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" /></svg>
+              <svg viewBox="0 0 16 12" className="h-[0.7em]"><path d="M8 11.5 5.6 9a3.4 3.4 0 0 1 4.8 0L8 11.5Zm-4.2-4.3L2.2 5.6a8.2 8.2 0 0 1 11.6 0l-1.6 1.6a5.9 5.9 0 0 0-8.4 0ZM.5 3.9-.9 2.4a12.5 12.5 0 0 1 17.8 0l-1.4 1.5a10.6 10.6 0 0 0-15 0Z" fill="currentColor" /></svg>
+              <span className="iphone-battery"><i /></span>
+            </span>
+          </div>
+        )}
+
         <video
           ref={videoRef}
           src={src ?? undefined}
@@ -284,13 +342,15 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
           controlsList="nodownload noplaybackrate"
           aria-hidden="true"
           tabIndex={-1}
-          className={`absolute inset-0 w-full h-full ${fullscreen ? 'object-contain' : 'object-cover'}`}
+          className={fullscreen ? 'absolute inset-0 w-full h-full object-contain' : 'iphone-video'}
           onPlay={() => { setPlaying(true); setError(false); }}
           onPause={() => setPlaying(false)}
           onWaiting={() => setWaiting(true)}
           onPlaying={() => setWaiting(false)}
           onCanPlay={() => setWaiting(false)}
           onLoadedMetadata={e => setDuration(e.currentTarget.duration)}
+          onLoadedData={paintAmbient}
+          onSeeked={paintAmbient}
           onVolumeChange={e => { setMuted(e.currentTarget.muted); setVolume(e.currentTarget.volume); }}
           onError={() => { setError(true); setWaiting(false); setPlaying(false); }}
         />
@@ -305,22 +365,13 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
           tabIndex={-1}
         />
 
-        {/* Yuqori qism: belgi */}
-        <div className={`absolute top-0 inset-x-0 z-20 p-3 sm:p-4 flex items-center justify-between gap-2 pointer-events-none transition-opacity duration-300 bg-gradient-to-b from-black/55 to-transparent ${controls ? 'opacity-100' : 'opacity-0'}`}>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/15 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-white/90">
-            <span className={`w-1.5 h-1.5 rounded-full ${playing ? 'bg-red-500 animate-pulse' : 'bg-white/60'}`} />
-            {t('reel_label')}
-          </span>
-          {duration > 0 && <span className="rounded-full bg-black/40 backdrop-blur-md border border-white/15 px-2 py-1 text-[10px] sm:text-[11px] font-bold text-white/80 tabular-nums">{fmt(duration)}</span>}
-        </div>
-
         {/* "Ovozni yoqing" taklifi */}
         {showHint && (
           <button
             type="button"
             onClick={toggleMute}
             data-reel-sound-hint
-            className="absolute z-30 left-1/2 -translate-x-1/2 top-14 sm:top-16 inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white text-slate-900 pl-3 pr-4 py-2 text-xs sm:text-sm font-bold shadow-[0_10px_30px_-5px_rgba(0,0,0,0.5)] hover:scale-105 active:scale-95 transition-transform animate-fade-in"
+            className="absolute z-30 left-1/2 -translate-x-1/2 top-[11%] inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white text-slate-900 pl-3 pr-4 py-2 text-xs sm:text-sm font-bold shadow-[0_10px_30px_-5px_rgba(0,0,0,0.5)] hover:scale-105 active:scale-95 transition-transform animate-fade-in"
           >
             <span className="reel-eq" aria-hidden="true"><i /><i /><i /></span>
             {t('reel_sound_hint')}
@@ -366,7 +417,7 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
 
         {/* Pastki boshqaruv paneli */}
         <div
-          className={`absolute bottom-0 inset-x-0 z-30 px-3 sm:px-4 pt-10 pb-3 sm:pb-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent transition-all duration-300 ${controls ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
+          className={`absolute bottom-0 inset-x-0 z-30 px-3 sm:px-4 pt-10 pb-[7%] bg-gradient-to-t from-black/85 via-black/40 to-transparent transition-all duration-300 ${controls ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
           data-reel-controls
         >
           <input
@@ -410,6 +461,11 @@ const HeroReel: React.FC<{ className?: string }> = ({ className = '' }) => {
               {fullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
             </button>
           </div>
+        </div>
+
+        {/* Home indicator */}
+        {!fullscreen && <span className="iphone-home" aria-hidden="true" />}
+      </div>
         </div>
       </div>
     </div>

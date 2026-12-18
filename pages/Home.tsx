@@ -130,7 +130,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart, addItemsToCart }) => {
           </div>
 
           {/* Reklama videosi: telefonda tugmalar ostida, kompyuterda o'ng tomonda */}
-          <HeroReel className="mt-12 lg:mt-0 mx-auto w-[min(78vw,330px)] sm:w-[340px] lg:w-[min(38vh,340px)] xl:w-[min(40vh,370px)]" />
+          <HeroReel className="mt-14 lg:mt-0 mx-auto w-[min(70vw,300px)] sm:w-[300px] lg:w-[min(34vh,300px)] xl:w-[min(36vh,330px)] lg:mr-[110px] xl:mr-[140px]" />
         </div>
 
         <button

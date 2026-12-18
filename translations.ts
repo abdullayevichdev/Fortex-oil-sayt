@@ -316,6 +316,10 @@ export const translations = {
         reel_error: "Videoni yuklab bo'lmadi",
         reel_retry: "Qayta urinish",
         reel_aria: "Avto Qon reklama videosi",
+        reel_chip1_t: "100% asl moylar",
+        reel_chip1_s: "sertifikatlangan",
+        reel_chip2_t: "30 daqiqada",
+        reel_chip2_s: "moy almashtirish",
     },
     ru: {
         // Navbar
@@ -633,6 +637,10 @@ export const translations = {
         reel_error: "Не удалось загрузить видео",
         reel_retry: "Повторить",
         reel_aria: "Рекламное видео Avto Qon",
+        reel_chip1_t: "100% оригинал",
+        reel_chip1_s: "сертифицировано",
+        reel_chip2_t: "За 30 минут",
+        reel_chip2_s: "замена масла",
     }
 };
 
