@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import OilSelector from '../components/OilSelector';
 import ProductCard from '../components/ProductCard';
 import ServicesSection from '../components/ServicesSection';
+import HeroReel from '../components/HeroReel';
 import { isSoldOut } from '../utils/stock';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -76,7 +77,7 @@ const Home: React.FC<HomeProps> = ({ products, addToCart, addItemsToCart }) => {
   return (
     <div className="transition-colors duration-300">
       {/* Hero Section */}
-      <div className="relative h-screen h-svh min-h-[600px] flex items-center overflow-hidden bg-fortex-dark text-white">
+      <div className="relative min-h-screen min-h-svh lg:h-svh lg:min-h-[680px] flex items-center overflow-hidden bg-fortex-dark text-white">
         {/* Background photo — moy almashtirish (Unsplash litsenziyasi, WebP + JPG zaxira), parallax qatlam ichida */}
         <div ref={parallaxRef} className="absolute -inset-[4%] z-0 will-change-transform">
           <div className="hero-kenburns absolute inset-0">
@@ -101,13 +102,13 @@ const Home: React.FC<HomeProps> = ({ products, addToCart, addItemsToCart }) => {
         <div className="hero-sweep absolute inset-0 z-10 pointer-events-none" aria-hidden="true"></div>
         <div className="absolute inset-0 z-10 pointer-events-none shadow-[inset_0_0_180px_40px_rgba(2,6,23,0.55)]" aria-hidden="true"></div>
 
-        <div className="container mx-auto px-4 relative z-20 pt-16">
+        <div className="container mx-auto px-4 relative z-20 pt-28 pb-16 lg:pt-16 lg:pb-0 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-12 xl:gap-20">
           <div className="max-w-3xl space-y-8">
             <div className="glass-dark inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-blue-200 text-xs sm:text-sm font-bold uppercase tracking-[0.16em] animate-fade-in-up">
               <span className="eyebrow-dot text-cyan-300"></span>
               {t('hero_badge')}
             </div>
-            <h1 className="text-4xl sm:text-5xl md:text-7xl font-black leading-[1.05] tracking-tight animate-fade-in-up break-words drop-shadow-[0_4px_30px_rgba(0,0,0,0.45)]" style={{ animationDelay: '0.1s' }}>
+            <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-6xl xl:text-7xl font-black leading-[1.05] tracking-tight animate-fade-in-up break-words drop-shadow-[0_4px_30px_rgba(0,0,0,0.45)]" style={{ animationDelay: '0.1s' }}>
               {t('hero_title_1')} <br />
               <span className="text-shimmer">{t('hero_title_2')}</span>
             </h1>
@@ -127,6 +128,9 @@ const Home: React.FC<HomeProps> = ({ products, addToCart, addItemsToCart }) => {
               </button>
             </div>
           </div>
+
+          {/* Reklama videosi: telefonda tugmalar ostida, kompyuterda o'ng tomonda */}
+          <HeroReel className="mt-12 lg:mt-0 mx-auto w-[min(78vw,330px)] sm:w-[340px] lg:w-[min(38vh,340px)] xl:w-[min(40vh,370px)]" />
         </div>
 
         <button
