@@ -6,6 +6,7 @@ import OilSelector from '../components/OilSelector';
 import ProductCard from '../components/ProductCard';
 import ServicesSection from '../components/ServicesSection';
 import HeroReel from '../components/HeroReel';
+import VideoGallery from '../components/VideoGallery';
 import { isSoldOut } from '../utils/stock';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -249,6 +250,9 @@ const Home: React.FC<HomeProps> = ({ products, addToCart, addItemsToCart }) => {
           </div>
         </div>
       </div>
+
+      {/* Video galereya: 3 ta reklama iPhone ramkalarida */}
+      <VideoGallery />
     </div>
   );
 };

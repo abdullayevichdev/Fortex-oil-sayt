@@ -320,6 +320,15 @@ export const translations = {
         reel_chip1_s: "sertifikatlangan",
         reel_chip2_t: "30 daqiqada",
         reel_chip2_s: "moy almashtirish",
+        vg_eyebrow: "Videolar",
+        vg_title: "Avto Qon videolarda",
+        vg_subtitle: "Moy tanlash, maslahatlar va ustaxonamiz — qisqa videolarda.",
+        vg_v1_t: "Moyni 1 daqiqada tanlang",
+        vg_v1_s: "Mashinangizga mos moy va filtrlar",
+        vg_v2_t: "Moy haqida bilish kerak",
+        vg_v2_s: "5W-30 nima degani va qachon almashtirish",
+        vg_v3_t: "Ustaxona va xizmatlar",
+        vg_v3_s: "Moy almashtirish, filtrlar, diagnostika",
     },
     ru: {
         // Navbar
@@ -641,6 +650,15 @@ export const translations = {
         reel_chip1_s: "сертифицировано",
         reel_chip2_t: "За 30 минут",
         reel_chip2_s: "замена масла",
+        vg_eyebrow: "Видео",
+        vg_title: "Avto Qon в видео",
+        vg_subtitle: "Подбор масла, советы и наша мастерская — в коротких видео.",
+        vg_v1_t: "Подбор масла за 1 минуту",
+        vg_v1_s: "Масло и фильтры под вашу машину",
+        vg_v2_t: "Что нужно знать о масле",
+        vg_v2_s: "Что значит 5W-30 и когда менять",
+        vg_v3_t: "Мастерская и услуги",
+        vg_v3_s: "Замена масла, фильтры, диагностика",
     }
 };
 
